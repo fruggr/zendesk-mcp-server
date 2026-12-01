@@ -8,7 +8,7 @@
 # image when only these lines change. The tag names the full Node and Alpine versions;
 # a PR that moves them gets a Docker Scout comparison (base-image.yml).
 
-FROM dhi.io/node:24.22.3-alpine3.24-dev AS build
+FROM dhi.io/node:24.23.0-alpine3.24-dev AS build
 WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
@@ -21,7 +21,7 @@ COPY scripts/bundle-manifest.mjs ./scripts/
 COPY src ./src
 RUN pnpm build && mkdir /data
 
-FROM dhi.io/node:24.22.3-alpine3.24@sha256:5f92d321750b47cff8530edb8eb9964d9a72f63595aa833e03453bfd3c42f51c
+FROM dhi.io/node:24.23.0-alpine3.24@sha256:dc875d26ffd3c929bf96ac074cbd68849a8f8ab820e4d30ec89a383b8eb969fe
 ARG VERSION=0.0.0
 # The FROM above, passed in by the publish action: release.yml compares it with
 # the Dockerfile's to know when the published image is on a stale base.
