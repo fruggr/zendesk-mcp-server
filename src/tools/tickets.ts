@@ -810,6 +810,37 @@ const formatOrganizationMove = (audit: ZendeskAudit | undefined): string => {
   return `\n\nOrganization changed with the requester: organization_id ${id(move.previous_value)} -> ${id(move.value)}. Pass organization_id to keep the ticket under another organization the new requester belongs to.`;
 };
 
+// A problem link is an incident's: Zendesk keeps `problem_id` only on that type,
+// so a link without a type sets it, and a link with another type is refused
+// rather than sent for Zendesk to settle one way or the other.
+const withIncidentType = (fields: Record<string, unknown>): Record<string, unknown> => {
+  const { problem_id, type } = fields;
+  if (problem_id === undefined) return fields;
+  if (problem_id === 'none') return { ...fields, problem_id: null };
+  if (type !== undefined && type !== 'incident') {
+    throw new Error(
+      `problem_id links the ticket as an incident: pass type "incident" or leave type out (got "${type}").`,
+    );
+  }
+  return { ...fields, type: 'incident' };
+};
+
+// Zendesk can answer 200 and keep the link as it was, as it does for the
+// requester (#417), so the requested link is checked against the returned ticket.
+const formatProblemOutcome = (
+  requested: unknown,
+  after: Pick<ZendeskTicket, 'problem_id'>,
+): string => {
+  if (requested === undefined) return '';
+  const kept = after.problem_id ?? null;
+  if ((requested === 'none' ? null : requested) === kept) return '';
+  const advice =
+    requested === 'none'
+      ? ''
+      : ` Check that ticket ${requested} is a problem ticket that is not closed: search_tickets with ticket_type:problem lists them.`;
+  return `\n\nNot applied: problem_id ${requested} requested, Zendesk kept ${kept ?? 'none'}.${advice}`;
+};
+
 // Resolve one entity kind to an id->name map via batched show_many look-ups
 // (chunked to the 100-id endpoint cap). Best-effort: a failed batch leaves those
 // ids unresolved (rendered as bare ids) rather than failing the whole response —
@@ -1469,7 +1500,7 @@ export const createTicketTools = (env: ToolEnv): ToolDefinition[] => {
       readOnly: false,
       title: 'Create Zendesk Ticket',
       description:
-        'Create a ticket from a subject and a description; the new ticket is returned with its id. A requester or organization Zendesk did not keep is reported as not applied. Afterwards: update_ticket for status or assignee, add_public_comment or add_private_note to reply, manage_tags for tags.',
+        'Create a ticket from a subject and a description; the new ticket is returned with its id. With problem_id it is filed as an incident of that problem. A requester, organization or problem link Zendesk did not keep is reported as not applied. Afterwards: update_ticket for status or assignee, add_public_comment or add_private_note to reply, manage_tags for tags.',
       inputSchema: z.object({
         subject: z
           .string()
@@ -1509,6 +1540,14 @@ export const createTicketTools = (env: ToolEnv): ToolDefinition[] => {
           .describe(
             "Organization of the ticket; it must be one of the requester's, or Zendesk rejects or ignores it. Omit for the requester's default.",
           ),
+        problem_id: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe(
+            'Problem ticket to link the new ticket to, which makes it an incident (type, if given, must be "incident"); solving the problem solves it. Find open problems with search_tickets "ticket_type:problem status<solved".',
+          ),
         tags: z
           .array(z.string())
           .optional()
@@ -1527,7 +1566,8 @@ export const createTicketTools = (env: ToolEnv): ToolDefinition[] => {
         openWorldHint: true,
       },
       handler: async (params, { caller }) => {
-        const { subject, description, ...rest } = params as Record<string, unknown>;
+        const { subject, description, ...given } = params as Record<string, unknown>;
+        const rest = withIncidentType(given);
         const token = await caller.getToken();
         const { ticket } = await zendeskPost<{ ticket: ZendeskTicket }>(
           subdomain,
@@ -1541,7 +1581,7 @@ export const createTicketTools = (env: ToolEnv): ToolDefinition[] => {
           content: [
             {
               type: 'text',
-              text: `Ticket #${ticket.id} created.\n\n${formatTicket(ticket)}${formatPartyOutcome(rest, ticket)}`,
+              text: `Ticket #${ticket.id} created.\n\n${formatTicket(ticket)}${formatPartyOutcome(rest, ticket)}${formatProblemOutcome(given['problem_id'], ticket)}`,
             },
           ],
         };
@@ -1553,7 +1593,7 @@ export const createTicketTools = (env: ToolEnv): ToolDefinition[] => {
       readOnly: false,
       title: 'Update Zendesk Ticket',
       description:
-        "Change a ticket's fields, followers or email CCs and return the updated ticket. Only what you pass changes. Tags here replace the whole set (single tags: manage_tags). Zendesk can skip a change silently, so the response says when a requester or organization was not applied, a follower or CC change is unconfirmed, or the organization moved with a new requester. It posts no reply: use add_public_comment or add_private_note.",
+        "Change a ticket's fields, followers or email CCs and return the updated ticket. Only what you pass changes. Tags here replace the whole set (single tags: manage_tags). Zendesk can skip a change silently, so the response says when a requester, organization or problem link was not applied, a follower or CC change is unconfirmed, or the organization moved with a new requester. Solving a problem ticket also solves its linked incidents and posts its solve comment on the open ones. It posts no reply: use add_public_comment or add_private_note.",
       inputSchema: z.object({
         ticket_id: z.number().int().describe('Ticket id, from search_tickets or list_tickets.'),
         status: z
@@ -1587,6 +1627,12 @@ export const createTicketTools = (env: ToolEnv): ToolDefinition[] => {
           .optional()
           .describe(
             "Organization to move the ticket to; it must be one of the requester's, or Zendesk rejects or ignores it.",
+          ),
+        problem_id: z
+          .union([z.number().int().positive(), z.literal('none')])
+          .optional()
+          .describe(
+            'Problem ticket to link this ticket to as an incident, or to move it to; "none" unlinks it. A link makes the ticket an incident (type, if given, must be "incident"). Find open problems with search_tickets "ticket_type:problem status<solved"; get_linked_incidents lists what a problem already holds.',
           ),
         subject: z.string().optional().describe('Replacement subject line.'),
         tags: z
@@ -1630,11 +1676,12 @@ export const createTicketTools = (env: ToolEnv): ToolDefinition[] => {
         // `followers` and `email_ccs` are pulled out of the spread on purpose:
         // every other key goes to Zendesk verbatim, so leaving the add/remove
         // wrapper in would send a shape Zendesk quietly ignores.
-        const { ticket_id, followers, email_ccs, ...updates } = params as {
+        const { ticket_id, followers, email_ccs, ...given } = params as {
           ticket_id: number;
           followers?: SubscriberEdit;
           email_ccs?: SubscriberEdit;
         } & Record<string, unknown>;
+        const updates = withIncidentType(given);
         const token = await caller.getToken();
         const sent: SubscriberActions = {};
         const followerActions = toSubscriberActions(followers);
@@ -1659,6 +1706,7 @@ export const createTicketTools = (env: ToolEnv): ToolDefinition[] => {
           text += formatSubscribersBlock(ticket, names) + formatSubscriberOutcome(sent, ticket);
         }
         text += formatPartyOutcome(updates, ticket);
+        text += formatProblemOutcome(given['problem_id'], ticket);
         // An explicit organization_id is checked by formatPartyOutcome instead.
         if (updates['requester_id'] !== undefined && updates['organization_id'] === undefined) {
           text += formatOrganizationMove(audit);
@@ -1803,7 +1851,7 @@ export const createTicketTools = (env: ToolEnv): ToolDefinition[] => {
       namespace: 'tickets',
       readOnly: true,
       title: 'Get Linked Incidents',
-      description: `List the incidents linked to a problem ticket, to gauge its impact before solving it. ${EXCERPT_NOTE}`,
+      description: `List the incidents linked to a problem ticket, to gauge its impact before solving it. To link, move or unlink an incident, use problem_id on update_ticket. ${EXCERPT_NOTE}`,
       inputSchema: z.object({
         problem_id: z
           .number()

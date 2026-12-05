@@ -1733,16 +1733,19 @@ describe('ticket tools', () => {
 
       it('names the results a later page would repeat when the offset is not aligned', async () => {
         bigPage();
+        // A prime page size keeps the offset unaligned whatever number of tickets
+        // fits: with 100, a rendering change that fits 20 or 25 aligns it.
+        const perPage = 97;
         const text =
           firstText(
             await findTool('search_tickets').handler({
               query: 'status:open',
-              per_page: 100,
+              per_page: perPage,
               page: 2,
             }),
           ) ?? '';
         const shown = shownIds(text).length;
-        const offset = 100 + shown;
+        const offset = perPage + shown;
         const repeated = offset % shown;
         expect(repeated).toBeGreaterThan(0);
         expect(text).toContain(
@@ -2040,6 +2043,55 @@ describe('ticket tools', () => {
       );
       expect(firstText(result)).not.toContain('requester_id 200 requested');
     });
+
+    it('creates an incident linked to a problem', async () => {
+      const seen = capturePost({ problem_id: 77, type: 'incident' });
+      const result = await findTool('create_ticket').handler({
+        subject: 'S',
+        description: 'D',
+        problem_id: 77,
+      });
+      expect(seen[0]).toEqual({
+        subject: 'S',
+        comment: { body: 'D' },
+        problem_id: 77,
+        type: 'incident',
+      });
+      expect(firstText(result)).toContain('**Problem** (problem_id): 77');
+      expect(firstText(result)).not.toContain('Not applied');
+    });
+
+    it('refuses another type with a problem, before calling Zendesk', async () => {
+      const seen = capturePost();
+      await expect(
+        findTool('create_ticket').handler({
+          subject: 'S',
+          description: 'D',
+          problem_id: 77,
+          type: 'task',
+        }),
+      ).rejects.toThrow('problem_id links the ticket as an incident');
+      expect(seen).toHaveLength(0);
+    });
+
+    it('reports a link Zendesk did not keep on the new ticket', async () => {
+      capturePost({ problem_id: null, type: 'incident' });
+      const result = await findTool('create_ticket').handler({
+        subject: 'S',
+        description: 'D',
+        problem_id: 77,
+      });
+      expect(firstText(result)).toContain(
+        'Not applied: problem_id 77 requested, Zendesk kept none.',
+      );
+    });
+
+    it('takes no "none": there is nothing to detach on a new ticket', () => {
+      const schema = findTool('create_ticket').inputSchema;
+      expect(schema.safeParse({ subject: 'S', description: 'D', problem_id: 'none' }).success).toBe(
+        false,
+      );
+    });
   });
 
   describe('update_ticket', () => {
@@ -2207,7 +2259,7 @@ describe('ticket tools', () => {
         "Ticket #1 updated.
 
         ## Ticket #1: Test ticket
-        - **Status**: open | **Priority**: normal | **Type**: incident
+        - **Status**: open | **Priority**: normal | **Type**: incident | **Problem** (problem_id): none
         - **Requester** (requester_id): 200 | **Organization** (organization_id): 400 | **Assignee** (assignee_id): 100
         - **Tags**: test, mock
         - **Created**: 2026-01-01T00:00:00Z | **Updated**: 2026-01-02T00:00:00Z
@@ -2424,6 +2476,93 @@ describe('ticket tools', () => {
 
     it('rejects a fractional id', async () => {
       expect(parseParams({ ticket_id: 1, email_ccs: { add: [1.5] } }).success).toBe(false);
+    });
+
+    describe('problem_id (#486)', () => {
+      // Echoes what the update asked for, then lets a test override what Zendesk
+      // kept, so the read-back check sees both sides.
+      const captureLink = (kept: Record<string, unknown> = {}) => {
+        const seen: Record<string, unknown>[] = [];
+        mswServer.use(
+          http.put(PUT_URL, async ({ request, params }) => {
+            const body = (await request.json()) as { ticket: Record<string, unknown> };
+            seen.push(body.ticket);
+            return HttpResponse.json({
+              ticket: { ...MOCK_TICKET, id: Number(params['id']), ...body.ticket, ...kept },
+              audit: { id: 1, ticket_id: Number(params['id']), events: [] },
+            });
+          }),
+        );
+        return seen;
+      };
+
+      it('links the ticket and makes it an incident when no type is given', async () => {
+        const seen = captureLink();
+        await findTool('update_ticket').handler({ ticket_id: 1, problem_id: 77 });
+        expect(seen[0]).toEqual({ problem_id: 77, type: 'incident' });
+      });
+
+      it('keeps an explicit incident type as it is', async () => {
+        const seen = captureLink();
+        await findTool('update_ticket').handler({ ticket_id: 1, problem_id: 77, type: 'incident' });
+        expect(seen[0]).toEqual({ problem_id: 77, type: 'incident' });
+      });
+
+      it('refuses another type with a problem, before calling Zendesk', async () => {
+        const seen = captureLink();
+        await expect(
+          findTool('update_ticket').handler({ ticket_id: 1, problem_id: 77, type: 'question' }),
+        ).rejects.toThrowErrorMatchingInlineSnapshot(
+          `[Error: problem_id links the ticket as an incident: pass type "incident" or leave type out (got "question").]`,
+        );
+        expect(seen).toHaveLength(0);
+      });
+
+      it('detaches with "none", sending null and leaving the type alone', async () => {
+        const seen = captureLink();
+        const result = await findTool('update_ticket').handler({
+          ticket_id: 1,
+          problem_id: 'none',
+        });
+        expect(seen[0]).toEqual({ problem_id: null });
+        expect(firstText(result)).toContain('**Problem** (problem_id): none');
+        expect(firstText(result)).not.toContain('Not applied');
+      });
+
+      it('shows the link and says nothing extra when Zendesk kept it', async () => {
+        captureLink();
+        const result = await findTool('update_ticket').handler({ ticket_id: 1, problem_id: 77 });
+        expect(firstText(result)).toContain('**Problem** (problem_id): 77');
+        expect(firstText(result)).not.toContain('Not applied');
+      });
+
+      it('reports a link Zendesk did not keep', async () => {
+        captureLink({ problem_id: null });
+        const result = await findTool('update_ticket').handler({ ticket_id: 1, problem_id: 77 });
+        expect(firstText(result)?.split('\n\n').at(-1)).toMatchInlineSnapshot(
+          `"Not applied: problem_id 77 requested, Zendesk kept none. Check that ticket 77 is a problem ticket that is not closed: search_tickets with ticket_type:problem lists them."`,
+        );
+      });
+
+      it('reports a detach Zendesk did not apply', async () => {
+        captureLink({ problem_id: 55 });
+        const result = await findTool('update_ticket').handler({
+          ticket_id: 1,
+          problem_id: 'none',
+        });
+        expect(firstText(result)).toContain(
+          'Not applied: problem_id none requested, Zendesk kept 55.',
+        );
+      });
+
+      it('accepts a positive id or "none", nothing else', () => {
+        expect(parseParams({ ticket_id: 1, problem_id: 77 }).success).toBe(true);
+        expect(parseParams({ ticket_id: 1, problem_id: 'none' }).success).toBe(true);
+        expect(parseParams({ ticket_id: 1, problem_id: 0 }).success).toBe(false);
+        expect(parseParams({ ticket_id: 1, problem_id: 1.5 }).success).toBe(false);
+        expect(parseParams({ ticket_id: 1, problem_id: null }).success).toBe(false);
+        expect(parseParams({ ticket_id: 1, problem_id: 'null' }).success).toBe(false);
+      });
     });
   });
 
