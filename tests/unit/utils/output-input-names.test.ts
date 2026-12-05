@@ -84,6 +84,7 @@ const CASES = [
             ['group_id', 301, 300],
             ['requester_id', 201, 200],
             ['organization_id', 401, 400],
+            ['problem_id', 77, null],
             ['subject', 'New', 'Old'],
             ['tags', ['b'], ['a']],
           ].map(([field_name, value, previous_value], id) => ({

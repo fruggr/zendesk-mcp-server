@@ -53,6 +53,7 @@ export const INPUT_NAME_OF = {
   Assignee: 'assignee_id',
   Requester: 'requester_id',
   Organization: 'organization_id',
+  Problem: 'problem_id',
   Form: 'form_id',
   // Ticket history labels, read before undoing a change with update_ticket.
   assignee: 'assignee_id',
@@ -80,10 +81,17 @@ export const formatPagination = (meta: PaginationMeta): string => {
   return parts.join(' | ');
 };
 
+// Shown on every incident, linked or not, so an agent triaging one sees at once
+// whether it still needs a problem; any other ticket shows it only if linked.
+const problemPart = (ticket: ZendeskTicket): string =>
+  ticket.type === 'incident' || ticket.problem_id != null
+    ? ` | ${writable('Problem')}: ${ticket.problem_id ?? 'none'}`
+    : '';
+
 const ticketLines = (ticket: ZendeskTicket, body: string): string =>
   [
     `## Ticket #${ticket.id}: ${ticket.subject}`,
-    `- **Status**: ${ticket.status} | **Priority**: ${ticket.priority ?? 'none'} | **Type**: ${ticket.type ?? 'none'}`,
+    `- **Status**: ${ticket.status} | **Priority**: ${ticket.priority ?? 'none'} | **Type**: ${ticket.type ?? 'none'}${problemPart(ticket)}`,
     `- ${writable('Requester')}: ${ticket.requester_id} | ${writable('Organization')}: ${ticket.organization_id ?? 'none'} | ${writable('Assignee')}: ${ticket.assignee_id ?? 'unassigned'}`,
     `- **Tags**: ${ticket.tags.length > 0 ? ticket.tags.join(', ') : 'none'}`,
     `- **Created**: ${ticket.created_at} | **Updated**: ${ticket.updated_at}`,
