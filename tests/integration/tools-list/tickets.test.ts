@@ -297,7 +297,7 @@ it('exposes the tickets tool surface unchanged', async () => {
           "openWorldHint": true,
           "readOnlyHint": false,
         },
-        "description": "Change a ticket's fields, followers or email CCs and return the updated ticket. Only what you pass changes. Tags here replace the whole set (single tags: manage_tags). Zendesk can skip a change silently, so the response says when a requester, organization or problem link was not applied, a follower or CC change is unconfirmed, or the organization moved with a new requester. Solving a problem ticket also solves its linked incidents and posts its solve comment on the open ones. It posts no reply: use add_public_comment or add_private_note.",
+        "description": "Change a ticket's fields, followers or email CCs and return the updated ticket. Only what you pass changes, except that a problem link also sets type to incident. Tags here replace the whole set (single tags: manage_tags). Zendesk can skip a change silently, so the response says when a requester, organization or problem link was not applied, a follower or CC change is unconfirmed, or the organization moved with a new requester. Solving a problem also solves its linked incidents, and Zendesk copies the comment added at solve time onto the open ones. It posts no reply: use add_public_comment or add_private_note.",
         "inputSchema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
