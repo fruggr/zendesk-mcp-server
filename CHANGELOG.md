@@ -1,3 +1,23 @@
+## [3.15.0](https://github.com/fruggr/zendesk-mcp-server/compare/v3.14.0...v3.15.0) (2026-12-06)
+
+### Features
+
+* **tickets:** link an incident to its problem ticket ([#488](https://github.com/fruggr/zendesk-mcp-server/issues/488)) ([3900872](https://github.com/fruggr/zendesk-mcp-server/commit/39008721cff9c42d0173feee194eeb4a0d4eb8ed)), closes [#486](https://github.com/fruggr/zendesk-mcp-server/issues/486), references [#417](https://github.com/fruggr/zendesk-mcp-server/issues/417) [#486](https://github.com/fruggr/zendesk-mcp-server/issues/486)
+
+<details>
+<summary>🔧 Internal changes (chore, ci, build, refactor, tests, docs…)</summary>
+
+### Chores
+
+* **deps:** update dependencies ([#482](https://github.com/fruggr/zendesk-mcp-server/issues/482)) ([3ea16da](https://github.com/fruggr/zendesk-mcp-server/commit/3ea16da293b36837e46acc596df0d3c3b1c9cb5b))
+* **deps:** update pnpm to v12.24.0 ([#483](https://github.com/fruggr/zendesk-mcp-server/issues/483)) ([52aa75a](https://github.com/fruggr/zendesk-mcp-server/commit/52aa75a7ba353f42953ba008d024c37b0901f519))
+* **deps:** update pnpm to v12.25.1 ([#485](https://github.com/fruggr/zendesk-mcp-server/issues/485)) ([91abf69](https://github.com/fruggr/zendesk-mcp-server/commit/91abf6977007ba1a48e9324b942b10ed6697e7ac))
+* **deps:** update pnpm to v12.26.0 ([#487](https://github.com/fruggr/zendesk-mcp-server/issues/487)) ([143256d](https://github.com/fruggr/zendesk-mcp-server/commit/143256d2b01428b311a12268ae70efb4e0a7b759))
+* **deps:** update sigstore/cosign-installer action to v4.1.4 ([#480](https://github.com/fruggr/zendesk-mcp-server/issues/480)) ([687dc0b](https://github.com/fruggr/zendesk-mcp-server/commit/687dc0bdd5f04de3fc190faafc10be2285a32539))
+* **docker:** rebuild node.js 24.22.3-alpine3.24 (4544851 to 5f92d32) ([#481](https://github.com/fruggr/zendesk-mcp-server/issues/481)) ([4bfbcfc](https://github.com/fruggr/zendesk-mcp-server/commit/4bfbcfc960bfbf5928d844c2fa580e9a63b79526))
+* **docker:** update node.js to v24.23.0-alpine3.24 ([#484](https://github.com/fruggr/zendesk-mcp-server/issues/484)) ([0c59195](https://github.com/fruggr/zendesk-mcp-server/commit/0c59195c5e2484c7a51484ad8f0209530c0fe290))
+</details>
+
 ## [3.14.0](https://github.com/fruggr/zendesk-mcp-server/compare/v3.13.1...v3.14.0) (2026-11-26)
 
 ### Features
