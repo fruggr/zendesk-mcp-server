@@ -673,6 +673,28 @@ export const registerCoreScenarios = (harness: IntegrationHarness): void => {
         expect(text).not.toContain('Unconfirmed');
       });
 
+      it('links an incident to a problem through the input name get_ticket shows (#486)', async () => {
+        connected = await harness.connect(makeConfig({ mode: 'namespace' }));
+        const read = await connected.client.callTool({
+          name: 'zendesk_tickets',
+          arguments: { operation: 'get_ticket', params: { ticket_id: 1 } },
+        });
+        const input = textOf(read).match(/\*\*Problem\*\* \(([a-z_]+)\): none/)?.[1];
+        expect(input).toBe('problem_id');
+
+        const write = await connected.client.callTool({
+          name: 'zendesk_tickets',
+          arguments: {
+            operation: 'update_ticket',
+            params: { ticket_id: 1, [input as string]: 77 },
+          },
+        });
+
+        expect(write.isError).toBeFalsy();
+        expect(textOf(write)).toContain('**Type**: incident | **Problem** (problem_id): 77');
+        expect(textOf(write)).not.toContain('Not applied');
+      });
+
       it('dispatches through the single proxy at runtime', async () => {
         connected = await harness.connect(makeConfig({ mode: 'single' }));
         const result = await connected.client.callTool({

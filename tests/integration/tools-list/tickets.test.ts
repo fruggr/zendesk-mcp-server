@@ -196,7 +196,7 @@ it('exposes the tickets tool surface unchanged', async () => {
           "openWorldHint": true,
           "readOnlyHint": false,
         },
-        "description": "Create a ticket from a subject and a description; the new ticket is returned with its id. A requester or organization Zendesk did not keep is reported as not applied. Afterwards: update_ticket for status or assignee, add_public_comment or add_private_note to reply, manage_tags for tags.",
+        "description": "Create a ticket from a subject and a description; the new ticket is returned with its id. With problem_id it is filed as an incident of that problem. A requester, organization or problem link Zendesk did not keep is reported as not applied. Afterwards: update_ticket for status or assignee, add_public_comment or add_private_note to reply, manage_tags for tags.",
         "inputSchema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
@@ -249,6 +249,11 @@ it('exposes the tickets tool surface unchanged', async () => {
               ],
               "type": "string",
             },
+            "problem_id": {
+              "description": "Problem ticket to link the new ticket to, which makes it an incident (type, if given, must be "incident"); solving the problem solves it. Find open problems with search_tickets "ticket_type:problem status<solved".",
+              "exclusiveMinimum": 0,
+              "type": "integer",
+            },
             "requester_id": {
               "description": "User the ticket is on behalf of (end user or agent), from search_users; defaults to you.",
               "type": "integer",
@@ -292,7 +297,7 @@ it('exposes the tickets tool surface unchanged', async () => {
           "openWorldHint": true,
           "readOnlyHint": false,
         },
-        "description": "Change a ticket's fields, followers or email CCs and return the updated ticket. Only what you pass changes. Tags here replace the whole set (single tags: manage_tags). Zendesk can skip a change silently, so the response says when a requester or organization was not applied, a follower or CC change is unconfirmed, or the organization moved with a new requester. It posts no reply: use add_public_comment or add_private_note.",
+        "description": "Change a ticket's fields, followers or email CCs and return the updated ticket. Only what you pass changes, except that a problem link also sets type to incident. Tags here replace the whole set (single tags: manage_tags). Zendesk can skip a change silently, so the response says when a requester, organization or problem link was not applied, a follower or CC change is unconfirmed, or the organization moved with a new requester. Solving a problem also solves its linked incidents, and Zendesk copies the comment added at solve time onto the open ones. It posts no reply: use add_public_comment or add_private_note.",
         "inputSchema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
@@ -386,6 +391,19 @@ it('exposes the tickets tool surface unchanged', async () => {
                 "low",
               ],
               "type": "string",
+            },
+            "problem_id": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "type": "integer",
+                },
+                {
+                  "const": "none",
+                  "type": "string",
+                },
+              ],
+              "description": "Problem ticket to link this ticket to as an incident, or to move it to; "none" unlinks it. A link makes the ticket an incident (type, if given, must be "incident"). Find open problems with search_tickets "ticket_type:problem status<solved"; get_linked_incidents lists what a problem already holds.",
             },
             "requester_id": {
               "description": "New requester (end user or agent), from search_users. Zendesk may move the ticket to one of their organizations; pass organization_id to choose.",
@@ -603,7 +621,7 @@ it('exposes the tickets tool surface unchanged', async () => {
           "openWorldHint": true,
           "readOnlyHint": true,
         },
-        "description": "List the incidents linked to a problem ticket, to gauge its impact before solving it. Descriptions are cut to 200 characters (full text: get_ticket).",
+        "description": "List the incidents linked to a problem ticket, to gauge its impact before solving it. To link, move or unlink an incident, use problem_id on update_ticket. Descriptions are cut to 200 characters (full text: get_ticket).",
         "inputSchema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,

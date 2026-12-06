@@ -1187,6 +1187,8 @@ export const handlers = [
     };
     if (update['followers']) ticket['follower_ids'] = applied(update['followers']);
     if (update['email_ccs']) ticket['email_cc_ids'] = applied(update['email_ccs']);
+    if ('problem_id' in update) ticket['problem_id'] = update['problem_id'];
+    if (update['type']) ticket['type'] = update['type'];
     // A real update answers with its audit too (#444 spike); none of these
     // fields is a requester or organization change, so it lists none.
     return HttpResponse.json({ ticket, audit: { id: 1, ticket_id: ticket['id'], events: [] } });

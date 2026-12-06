@@ -112,13 +112,33 @@ describe('formatTicket', () => {
   it('renders every field of a fully populated ticket', () => {
     expect(formatTicket(MOCK_TICKET)).toMatchInlineSnapshot(`
       "## Ticket #1: Test ticket
-      - **Status**: open | **Priority**: normal | **Type**: incident
+      - **Status**: open | **Priority**: normal | **Type**: incident | **Problem** (problem_id): none
       - **Requester** (requester_id): 200 | **Organization** (organization_id): 400 | **Assignee** (assignee_id): 100
       - **Tags**: test, mock
       - **Created**: 2026-01-01T00:00:00Z | **Updated**: 2026-01-02T00:00:00Z
 
       A test ticket"
     `);
+  });
+
+  it('names the problem an incident is linked to', () => {
+    expect(formatTicket({ ...MOCK_TICKET, problem_id: 77 }).split('\n')[1]).toMatchInlineSnapshot(
+      `"- **Status**: open | **Priority**: normal | **Type**: incident | **Problem** (problem_id): 77"`,
+    );
+  });
+
+  it('shows no problem on a ticket that is neither an incident nor linked', () => {
+    expect(formatTicket({ ...MOCK_TICKET, type: 'question' }).split('\n')[1]).toMatchInlineSnapshot(
+      `"- **Status**: open | **Priority**: normal | **Type**: question"`,
+    );
+  });
+
+  it('still shows a link Zendesk kept on a ticket that is no longer an incident', () => {
+    expect(
+      formatTicket({ ...MOCK_TICKET, type: 'question', problem_id: 77 }).split('\n')[1],
+    ).toMatchInlineSnapshot(
+      `"- **Status**: open | **Priority**: normal | **Type**: question | **Problem** (problem_id): 77"`,
+    );
   });
 
   it('falls back to none/unassigned and drops the body when the ticket is bare', () => {
@@ -184,7 +204,7 @@ describe('formatTicketSummary', () => {
     const description = `${'word '.repeat(39)}word\n\nsecond   paragraph that is cut`;
     expect(formatTicketSummary({ ...MOCK_TICKET, description })).toMatchInlineSnapshot(`
       "## Ticket #1: Test ticket
-      - **Status**: open | **Priority**: normal | **Type**: incident
+      - **Status**: open | **Priority**: normal | **Type**: incident | **Problem** (problem_id): none
       - **Requester** (requester_id): 200 | **Organization** (organization_id): 400 | **Assignee** (assignee_id): 100
       - **Tags**: test, mock
       - **Created**: 2026-01-01T00:00:00Z | **Updated**: 2026-01-02T00:00:00Z

@@ -9,6 +9,8 @@ export interface ZendeskTicket {
   requester_id: number;
   group_id: number | null;
   organization_id: number | null;
+  // Zendesk keeps a problem link only on an incident.
+  problem_id?: number | null;
   tags: string[];
   // Who Zendesk notifies besides the assignee. Optional defensively: the docs call
   // these "ignored when CCs and followers is not enabled" without saying whether a
