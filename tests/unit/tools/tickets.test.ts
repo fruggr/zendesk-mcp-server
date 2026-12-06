@@ -2550,9 +2550,69 @@ describe('ticket tools', () => {
           ticket_id: 1,
           problem_id: 'none',
         });
-        expect(firstText(result)).toContain(
-          'Not applied: problem_id none requested, Zendesk kept 55.',
+        expect(firstText(result)?.split('\n\n').at(-1)).toMatchInlineSnapshot(
+          `"Not applied: problem_id none requested, Zendesk kept 55."`,
         );
+      });
+
+      it('refuses to link a ticket to itself, before calling Zendesk', async () => {
+        const seen = captureLink();
+        await expect(
+          findTool('update_ticket').handler({ ticket_id: 77, problem_id: 77 }),
+        ).rejects.toThrowErrorMatchingInlineSnapshot(
+          `[Error: problem_id must name another ticket: ticket 77 cannot be its own problem.]`,
+        );
+        expect(seen).toHaveLength(0);
+      });
+
+      // The link forces the incident type; the audit the update returns says
+      // what the ticket was before, with no extra request.
+      const linkFrom = (previousType: string) =>
+        mswServer.use(
+          http.put(PUT_URL, async ({ params }) =>
+            HttpResponse.json({
+              ticket: { ...MOCK_TICKET, id: Number(params['id']), problem_id: 77 },
+              audit: {
+                id: 1,
+                ticket_id: Number(params['id']),
+                events: [
+                  {
+                    id: 1,
+                    type: 'Change',
+                    field_name: 'type',
+                    value: 'incident',
+                    previous_value: previousType,
+                  },
+                ],
+              },
+            }),
+          ),
+        );
+
+      it('names a problem or task the link turned into an incident', async () => {
+        linkFrom('problem');
+        const result = await findTool('update_ticket').handler({ ticket_id: 50, problem_id: 77 });
+        expect(firstText(result)?.split('\n\n').at(-1)).toMatchInlineSnapshot(
+          `"Type changed with the link: problem -> incident. If that was not intended, pass problem_id "none" and the type to restore."`,
+        );
+        linkFrom('task');
+        const task = await findTool('update_ticket').handler({ ticket_id: 50, problem_id: 77 });
+        expect(firstText(task)).toContain('Type changed with the link: task -> incident.');
+      });
+
+      it('says nothing when a question or untyped ticket becomes an incident', async () => {
+        linkFrom('question');
+        const result = await findTool('update_ticket').handler({ ticket_id: 50, problem_id: 77 });
+        expect(firstText(result)).not.toContain('Type changed');
+        linkFrom('');
+        const untyped = await findTool('update_ticket').handler({ ticket_id: 50, problem_id: 77 });
+        expect(firstText(untyped)).not.toContain('Type changed');
+      });
+
+      it('names no type change on a call that sets no problem', async () => {
+        linkFrom('problem');
+        const result = await findTool('update_ticket').handler({ ticket_id: 50, type: 'incident' });
+        expect(firstText(result)).not.toContain('Type changed');
       });
 
       it('accepts a positive id or "none", nothing else', () => {

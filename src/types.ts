@@ -9,7 +9,7 @@ export interface ZendeskTicket {
   requester_id: number;
   group_id: number | null;
   organization_id: number | null;
-  // The problem ticket an incident is linked to.
+  // Zendesk keeps a problem link only on an incident.
   problem_id?: number | null;
   tags: string[];
   // Who Zendesk notifies besides the assignee. Optional defensively: the docs call

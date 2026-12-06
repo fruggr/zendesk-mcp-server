@@ -841,6 +841,18 @@ const formatProblemOutcome = (
   return `\n\nNot applied: problem_id ${requested} requested, Zendesk kept ${kept ?? 'none'}.${advice}`;
 };
 
+// The forced incident type can overwrite a problem (which holds incidents of
+// its own) or a task (which carries a due date); the update's audit names the
+// type it replaced, so that loss is reported without an extra read.
+const RETYPE_REPORTED = new Set(['problem', 'task']);
+
+const formatRetype = (audit: ZendeskAudit | undefined): string => {
+  const change = audit?.events?.find((e) => e.type === 'Change' && e.field_name === 'type');
+  const before = change?.previous_value;
+  if (typeof before !== 'string' || !RETYPE_REPORTED.has(before)) return '';
+  return `\n\nType changed with the link: ${before} -> incident. If that was not intended, pass problem_id "none" and the type to restore.`;
+};
+
 // Resolve one entity kind to an id->name map via batched show_many look-ups
 // (chunked to the 100-id endpoint cap). Best-effort: a failed batch leaves those
 // ids unresolved (rendered as bare ids) rather than failing the whole response —
@@ -1681,6 +1693,11 @@ export const createTicketTools = (env: ToolEnv): ToolDefinition[] => {
           followers?: SubscriberEdit;
           email_ccs?: SubscriberEdit;
         } & Record<string, unknown>;
+        if (given['problem_id'] === ticket_id) {
+          throw new Error(
+            `problem_id must name another ticket: ticket ${ticket_id} cannot be its own problem.`,
+          );
+        }
         const updates = withIncidentType(given);
         const token = await caller.getToken();
         const sent: SubscriberActions = {};
@@ -1707,6 +1724,7 @@ export const createTicketTools = (env: ToolEnv): ToolDefinition[] => {
         }
         text += formatPartyOutcome(updates, ticket);
         text += formatProblemOutcome(given['problem_id'], ticket);
+        if (typeof given['problem_id'] === 'number') text += formatRetype(audit);
         // An explicit organization_id is checked by formatPartyOutcome instead.
         if (updates['requester_id'] !== undefined && updates['organization_id'] === undefined) {
           text += formatOrganizationMove(audit);
