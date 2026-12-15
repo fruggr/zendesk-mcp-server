@@ -21,7 +21,7 @@ COPY scripts/bundle-manifest.mjs ./scripts/
 COPY src ./src
 RUN pnpm build && mkdir /data
 
-FROM dhi.io/node:24.24.0-alpine3.24@sha256:5d0a6ab82ca504d9b812c69cb46e6f8fae43743787f1992db592344b7fa11696
+FROM dhi.io/node:24.24.0-alpine3.24@sha256:1103ff956dbe308ef3341a73ab47dfdc008b429e75129dd9207da30ac039a840
 ARG VERSION=0.0.0
 # The FROM above, passed in by the publish action: release.yml compares it with
 # the Dockerfile's to know when the published image is on a stale base.
