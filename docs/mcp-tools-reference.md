@@ -82,7 +82,7 @@ are shared across brands) and never takes `brand_id`.
 | `update_article_translation` | Update an article's translation (full body) | write |
 | `set_section_translation` | Create or publish a section's translation in one locale (creates when absent, updates otherwise; only the fields passed are written) | write |
 | `set_category_translation` | Create or publish a category's translation in one locale (creates when absent, updates otherwise; only the fields passed are written) | write |
-| `update_article_section` | Replace a single section of an article | write |
+| `update_article_section` | Replace a single section of an article: its content, its heading text (level and `id` kept), or both | write |
 | `create_content_tag` | Create a new Guide content tag | write |
 | `create_article_attachment` | Upload a file to a Help Center article (returns the created attachment) | write |
 

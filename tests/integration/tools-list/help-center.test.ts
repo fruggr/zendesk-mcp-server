@@ -965,7 +965,7 @@ it('exposes the help_center tool surface unchanged', async () => {
           "openWorldHint": true,
           "readOnlyHint": false,
         },
-        "description": "Replace one section of an article in a locale, heading excluded, keeping the rest of the article. A leading heading repeating the section heading is dropped; any other h1-h3 creates sections and shifts later indexes (the reply warns).",
+        "description": "Replace one section's content (heading excluded), heading text, or both, in one locale of an article. The rest of the article is kept. A leading heading in content repeating the old or new section heading is dropped; any other h1-h3 creates sections and shifts later indexes (the reply warns). A rename keeps the heading level and id, so links to it still work.",
         "inputSchema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "additionalProperties": false,
@@ -975,7 +975,7 @@ it('exposes the help_center tool surface unchanged', async () => {
               "type": "integer",
             },
             "content": {
-              "description": "New section content, heading excluded (and without the "## [n] hN: ..." label line). HTML, or Markdown with format="markdown".",
+              "description": "New section content, heading excluded (and without the "## [n] hN: ..." label line). HTML, or Markdown with format="markdown". Omit to keep the current content and only rename the heading.",
               "type": "string",
             },
             "format": {
@@ -985,6 +985,12 @@ it('exposes the help_center tool surface unchanged', async () => {
                 "html",
                 "markdown",
               ],
+              "type": "string",
+            },
+            "heading": {
+              "description": "New heading text for the section, as plain text: markup is escaped and Markdown is not converted. Keeps the heading level (h1-h3), its id and other attributes, so anchors and links to it still work. Omit to keep the current heading; not allowed on the heading-less intro. Pass content, heading or both.",
+              "minLength": 1,
+              "pattern": "^[^\\r\\n]*$",
               "type": "string",
             },
             "locale": {
@@ -1001,7 +1007,6 @@ it('exposes the help_center tool surface unchanged', async () => {
             "article_id",
             "locale",
             "section_index",
-            "content",
           ],
           "type": "object",
         },

@@ -18,7 +18,8 @@ Reading this file biases the report. Stop now and read only `spec.md`.
   Required params end with `*`.
 - **P4 — the #329 cases.** `create_article(...)` contains `label_names`
   (optional, no `*`). `get_article_section(...)` contains `section_index*`.
-  `update_article_section(...)` contains `content*` and `format`.
+  `update_article_section(...)` contains `content`, `heading` and `format`
+  (`content` optional since #493: a rename alone omits it).
 - **P5 — single mode is complete.** The line count equals the sum over the
   namespace proxies of the default listing (the `requests` namespace is opt-in
   and absent from both).

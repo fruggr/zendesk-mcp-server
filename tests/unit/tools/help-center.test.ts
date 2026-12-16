@@ -2125,6 +2125,104 @@ describe('help center tools', () => {
       });
     });
 
+    describe('heading rename (issue #493)', () => {
+      const RENAME_BODY =
+        '<p>Intro</p><h2 id="adresse">Old title</h2><p>keep me</p><h2 id="next">Next</h2><p>n</p>';
+
+      it('renames the heading without content, keeping its id and the section body', async () => {
+        const puts = stubBody(RENAME_BODY);
+        const text = await run({ section_index: 1, heading: 'New title' });
+        expect(puts).toEqual([
+          '<p>Intro</p><h2 id="adresse">New title</h2><p>keep me</p><h2 id="next">Next</h2><p>n</p>',
+        ]);
+        expect(text).toMatchInlineSnapshot(`
+          "Section [1] "New title" updated for article #5000 (en-us).
+          New word count: 2.
+          Heading renamed: <h2> "Old title" -> "New title" (level, id and other attributes kept, so links to it still work)."
+        `);
+      });
+
+      it('renames the heading and replaces the content in a single write', async () => {
+        const puts = stubBody(RENAME_BODY);
+        const text = await run({
+          section_index: 1,
+          heading: 'New title',
+          content: '<h2>New title</h2><p>fresh</p>',
+        });
+        expect(puts).toEqual([
+          '<p>Intro</p><h2 id="adresse">New title</h2><p>fresh</p><h2 id="next">Next</h2><p>n</p>',
+        ]);
+        expect(text).toMatchInlineSnapshot(`
+          "Section [1] "New title" updated for article #5000 (en-us).
+          New word count: 1.
+          Heading renamed: <h2> "Old title" -> "New title" (level, id and other attributes kept, so links to it still work).
+          Note: removed a leading <h2> "New title" from content; the section heading is kept automatically and is not part of content."
+        `);
+      });
+
+      it('says when the inline markup of the old heading was dropped', async () => {
+        stubBody('<h2 id="f">Fish &amp; <em>Chips</em></h2><p>x</p>');
+        const text = await run({ section_index: 0, heading: 'Fish' });
+        expect(text).toMatchInlineSnapshot(`
+          "Section [0] "Fish" updated for article #5000 (en-us).
+          New word count: 1.
+          Heading renamed: <h2> "Fish & Chips" -> "Fish" (level, id and other attributes kept, so links to it still work).
+          Note: the old heading's inline markup (emphasis, code, links) was dropped; the heading is now plain text."
+        `);
+      });
+
+      it('reports an unchanged heading when the text is the same', async () => {
+        stubBody(RENAME_BODY);
+        const text = await run({ section_index: 1, heading: 'Old title' });
+        expect(text).toContain('Heading unchanged: <h2> already reads "Old title".');
+      });
+
+      it('refuses to rename the intro, before any write', async () => {
+        const puts = stubBody(RENAME_BODY);
+        await expect(run({ section_index: 0, heading: 'Intro' })).rejects.toThrow(
+          'Section [0] is the heading-less intro',
+        );
+        expect(puts).toEqual([]);
+      });
+
+      it('refuses a call with neither content nor heading, before reading the article', async () => {
+        let reads = 0;
+        mswServer.use(
+          http.get(`${HC_BASE}/articles/:id/translations/:locale`, () => {
+            reads += 1;
+            return HttpResponse.json({ translation: MOCK_TRANSLATION });
+          }),
+        );
+        await expect(run({ section_index: 1 })).rejects.toThrow(
+          'Nothing to write: pass content to replace the section body, heading to rename its heading, or both.',
+        );
+        expect(reads).toBe(0);
+      });
+
+      it('makes content optional and validates heading as one non-blank line', () => {
+        const schema = findTool('update_article_section').inputSchema;
+        const base = { article_id: 5000, locale: 'fr', section_index: 1 };
+        expect(schema.safeParse(base).success).toBe(true);
+        expect(schema.parse({ ...base, heading: '  New  ' })).toMatchObject({ heading: 'New' });
+        expect(schema.safeParse({ ...base, heading: '   ' }).success).toBe(false);
+        expect(schema.safeParse({ ...base, heading: 'a\nb' }).success).toBe(false);
+        expect(schema.safeParse({ ...base, heading: 'a\rb' }).success).toBe(false);
+        const json = z.toJSONSchema(schema, { io: 'input' }) as {
+          required: string[];
+          properties: Record<string, { description?: string }>;
+        };
+        expect(json.required).toEqual(['article_id', 'locale', 'section_index']);
+        expect(json.properties['heading']?.description).toContain('id');
+        expect(json.properties['content']?.description).toContain('Omit');
+      });
+
+      it('says in the first sentence that the heading text can be replaced', () => {
+        const tool = findTool('update_article_section');
+        const firstSentence = tool.description.slice(0, tool.description.indexOf('. ') + 1);
+        expect(firstSentence).toContain('heading text');
+      });
+    });
+
     it('states that the heading is excluded in the first sentence, all a namespace proxy shows', () => {
       const tool = findTool('update_article_section');
       const firstSentence = tool.description.slice(0, tool.description.indexOf('. ') + 1);
