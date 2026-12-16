@@ -2568,7 +2568,7 @@ export const createHelpCenterTools = (env: ToolEnv): ToolDefinition[] => {
           .regex(SINGLE_LINE, 'heading must be a single line')
           .optional()
           .describe(
-            'New heading text for the section, as plain text: markup is escaped and Markdown is not converted. Keeps the heading level (h1-h3), its id and other attributes, so anchors and links to it still work. Omit to keep the current heading; not allowed on the heading-less intro. Pass content, heading or both.',
+            'New heading text for the section, as plain text: markup is escaped and Markdown is not converted. Keeps the heading level (h1-h3), its id and other attributes, so anchors and links to it still work. Omit to keep the current heading; not allowed on the heading-less intro. The article title is not a heading: change it with update_article_translation.',
           ),
         format: z
           .enum(['html', 'markdown'])

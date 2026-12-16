@@ -988,7 +988,7 @@ it('exposes the help_center tool surface unchanged', async () => {
               "type": "string",
             },
             "heading": {
-              "description": "New heading text for the section, as plain text: markup is escaped and Markdown is not converted. Keeps the heading level (h1-h3), its id and other attributes, so anchors and links to it still work. Omit to keep the current heading; not allowed on the heading-less intro. Pass content, heading or both.",
+              "description": "New heading text for the section, as plain text: markup is escaped and Markdown is not converted. Keeps the heading level (h1-h3), its id and other attributes, so anchors and links to it still work. Omit to keep the current heading; not allowed on the heading-less intro. The article title is not a heading: change it with update_article_translation.",
               "minLength": 1,
               "pattern": "^[^\\r\\n]*$",
               "type": "string",

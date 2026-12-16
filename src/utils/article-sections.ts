@@ -244,6 +244,8 @@ export const applySectionUpdate = (
     );
   }
   const rename = target && heading !== undefined ? renameTarget(target, heading) : null;
+  // Stryker disable next-line StringLiteral: no target means an out-of-range index, which
+  // replaceSectionContent throws for below, so the empty fallback is never written.
   const { html: content, stripped } = stripEcho(newHtml ?? target?.html ?? '', target, rename);
   const contentSections = parseSections(content);
   const body = replaceSectionContent(html, sectionIndex, content, rename?.html);

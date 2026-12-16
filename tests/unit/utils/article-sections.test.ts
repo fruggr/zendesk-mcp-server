@@ -508,6 +508,14 @@ describe('renameHeading (issue #493)', () => {
     );
   });
 
+  it('keeps a child holding only whitespace, which carries no heading text', () => {
+    expect(renameHeading('<h2><a name="x"> </a>Old</h2>', 'New')).toEqual({
+      html: '<h2><a name="x"> </a>New</h2>',
+      from: 'Old',
+      inlineMarkupLost: false,
+    });
+  });
+
   it('escapes the new text instead of parsing it as markup', () => {
     expect(renameHeading('<h2>Old</h2>', 'A < B & <b>bold</b> > C').html).toBe(
       '<h2>A &lt; B &amp; &lt;b&gt;bold&lt;/b&gt; &gt; C</h2>',
