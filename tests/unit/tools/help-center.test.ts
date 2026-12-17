@@ -498,20 +498,36 @@ describe('help center tools', () => {
       expect(firstText(result)).toContain('update_article_section');
     });
 
-    it('prepends a hint pointing to get_article_outline on multi-section articles', async () => {
+    const withBody = (body: string) =>
       mswServer.use(
         http.get(`${HC_BASE}/articles/:id`, () =>
-          HttpResponse.json({
-            article: {
-              ...MOCK_ARTICLE,
-              body: '<h2>A</h2><p>1</p><h2>B</h2><p>2</p><h2>C</h2><p>3</p><h2>D</h2><p>4</p>',
-            },
-          }),
+          HttpResponse.json({ article: { ...MOCK_ARTICLE, body } }),
         ),
       );
-      const tool = findTool('get_article');
-      const result = await tool.handler({ article_id: 5000 });
-      expect(firstText(result)).toContain('get_article_outline');
+
+    it('leaves a short article with many sections alone: the section count is not a size', async () => {
+      withBody('<h2>A</h2><p>1</p><h2>B</h2><p>2</p><h2>C</h2><p>3</p><h2>D</h2><p>4</p>');
+      const result = await findTool('get_article').handler({ article_id: 5000 });
+      expect(firstText(result)).not.toContain('Large article');
+    });
+
+    it('triggers on the body size alone, from 3000 characters, and reports the section count', async () => {
+      const body = `<h2>A</h2><p>${'x'.repeat(2983)}</p>`;
+      expect(body).toHaveLength(3000);
+      withBody(body);
+      const result = await findTool('get_article').handler({ article_id: 5000 });
+      expect((firstText(result) ?? '').split('\n').slice(0, 4).join('\n')).toMatchInlineSnapshot(`
+        "> ⚠ Large article (3000 chars, 1 sections).
+        > For targeted edits, prefer get_article_outline + get_article_section +
+        > update_article_section to avoid re-sending the full body on each write.
+        ## How to test (5000)"
+      `);
+    });
+
+    it('stays silent one character under the threshold', async () => {
+      withBody(`<p>${'x'.repeat(2992)}</p>`);
+      const result = await findTool('get_article').handler({ article_id: 5000 });
+      expect(firstText(result)).not.toContain('Large article');
     });
   });
 

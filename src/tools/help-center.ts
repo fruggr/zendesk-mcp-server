@@ -15,7 +15,6 @@ import {
   CONTENT_TAGS_MAX_PAGE_SIZE,
   DEFAULT_PAGE_SIZE,
   LARGE_ARTICLE_BODY_CHARS,
-  LARGE_ARTICLE_SECTION_COUNT,
   MAX_BASE64_INPUT_CHARS,
   MAX_BASE64_INPUT_MB,
   MAX_PAGE_SIZE,
@@ -490,17 +489,15 @@ const renderGapReport = (report: GapReport): string => {
   );
 };
 
-const largeArticleHint = (body: string, sectionCount: number): string | null => {
-  if (body.length < LARGE_ARTICLE_BODY_CHARS && sectionCount < LARGE_ARTICLE_SECTION_COUNT) {
-    return null;
-  }
-  return [
+// Size alone decides: re-sending the whole body costs by its length, whatever its section
+// count, which the hint only reports.
+const largeArticleHint = (body: string, sectionCount: number): string =>
+  [
     `> ⚠ Large article (${body.length} chars, ${sectionCount} sections).`,
     '> For targeted edits, prefer get_article_outline + get_article_section +',
     '> update_article_section to avoid re-sending the full body on each write.',
     '',
   ].join('\n');
-};
 
 // Returned when a reorder's position writes are (or would be) silently ignored
 // because the section is sorted automatically. No API field exposes the sort
@@ -987,10 +984,16 @@ export const createHelpCenterTools = (env: ToolEnv): ToolDefinition[] => {
           undefined,
         );
         const translations = await listTranslations(hcSubdomain, token, article_id);
-        const { parseSections } = await loadArticleFormat();
-        const hint = largeArticleHint(article.body, parseSections(article.body).length);
+        // Parsing loads the article pipeline: only a large article needs its section count.
+        const hint =
+          article.body.length >= LARGE_ARTICLE_BODY_CHARS
+            ? largeArticleHint(
+                article.body,
+                (await loadArticleFormat()).parseSections(article.body).length,
+              )
+            : '';
         const text =
-          (hint ?? '') +
+          hint +
           formatArticle(article) +
           `\n\n**Available translations**: ${translations.map((t) => t.locale).join(', ')}`;
         return {
