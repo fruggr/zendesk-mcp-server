@@ -4,6 +4,7 @@ import {
   htmlToMarkdown,
   markdownToHtml,
   parseSections,
+  renameHeading,
   replaceSectionContent,
   stripLeadingDuplicateHeading,
 } from '../../../src/utils/article-sections';
@@ -374,6 +375,7 @@ describe('applySectionUpdate (issue #328)', () => {
         "body": "<p>intro</p><h2>Related articles</h2><ul><li>new</li></ul>",
         "contentHeadings": 0,
         "introLost": null,
+        "renamed": null,
         "sectionsBefore": 2,
         "stripped": {
           "tag": "h2",
@@ -392,6 +394,7 @@ describe('applySectionUpdate (issue #328)', () => {
       contentHeadings: 0,
       introLost: null,
       sectionsBefore: 2,
+      renamed: null,
     });
   });
 
@@ -486,6 +489,170 @@ describe('applySectionUpdate (issue #328)', () => {
   it('keeps the out-of-range error of replaceSectionContent', () => {
     expect(() => applySectionUpdate('<h2>A</h2><p>1</p>', 4, '<p>x</p>')).toThrow(
       'Section index 4 out of range (valid: 0-0)',
+    );
+  });
+});
+
+describe('renameHeading (issue #493)', () => {
+  it('replaces the text and keeps the tag and every attribute', () => {
+    expect(renameHeading('<h2 id="adresse" class="x">Old title</h2>', 'New title')).toEqual({
+      html: '<h2 id="adresse" class="x">New title</h2>',
+      from: 'Old title',
+      inlineMarkupLost: false,
+      anchors: ['adresse'],
+    });
+  });
+
+  it('keeps a text-less child such as a legacy named anchor', () => {
+    expect(renameHeading('<h3><a name="legacy"></a>Old</h3>', 'New').html).toBe(
+      '<h3><a name="legacy"></a>New</h3>',
+    );
+  });
+
+  it('keeps a child holding only whitespace, which carries no heading text', () => {
+    expect(renameHeading('<h2><a name="x"> </a>Old</h2>', 'New')).toEqual({
+      html: '<h2><a name="x"> </a>New</h2>',
+      from: 'Old',
+      inlineMarkupLost: false,
+      anchors: ['x'],
+    });
+  });
+
+  it('escapes the new text instead of parsing it as markup', () => {
+    expect(renameHeading('<h2>Old</h2>', 'A < B & <b>bold</b> > C').html).toBe(
+      '<h2>A &lt; B &amp; &lt;b&gt;bold&lt;/b&gt; &gt; C</h2>',
+    );
+  });
+
+  it('flags inline markup that carried text, which the plain-text heading drops', () => {
+    const result = renameHeading('<h2>Fish &amp; <em>Chips</em></h2>', 'Fish');
+    expect(result).toEqual({
+      html: '<h2>Fish</h2>',
+      from: 'Fish & Chips',
+      inlineMarkupLost: true,
+      anchors: [],
+    });
+  });
+
+  it('keeps an anchor that wrapped the old text, emptied, so links keep their target', () => {
+    expect(renameHeading('<h2><a name="install" class="c">Install</a></h2>', 'Setup')).toEqual({
+      html: '<h2><a name="install" class="c"></a>Setup</h2>',
+      from: 'Install',
+      inlineMarkupLost: true,
+      anchors: ['install'],
+    });
+  });
+
+  it('keeps an anchor nested in a text-bearing element', () => {
+    expect(renameHeading('<h2><strong><span id="faq">FAQ</span></strong></h2>', 'Q&A').html).toBe(
+      '<h2><span id="faq"></span>Q&amp;A</h2>',
+    );
+  });
+
+  it('keeps text-less children where they were around the text', () => {
+    expect(
+      renameHeading(
+        '<h2 id="x">\n<a name="l"></a>Title<a class="permalink" href="#x"></a><br></h2>',
+        'New',
+      ).html,
+    ).toBe('<h2 id="x">\n<a name="l"></a>New<a class="permalink" href="#x"></a><br></h2>');
+  });
+
+  it('puts the new text in the place of the first text and drops the later ones', () => {
+    expect(renameHeading('<h2><a name="a"></a>One <em>two</em> three<br></h2>', 'New').html).toBe(
+      '<h2><a name="a"></a>New<br></h2>',
+    );
+  });
+
+  it('writes the text into an empty heading', () => {
+    expect(renameHeading('<h2 id="e"></h2>', 'Filled')).toEqual({
+      html: '<h2 id="e">Filled</h2>',
+      from: '',
+      inlineMarkupLost: false,
+      anchors: ['e'],
+    });
+  });
+
+  it('reports no anchor when the heading carries none', () => {
+    expect(renameHeading('<h2>Billing</h2>', 'Payments').anchors).toEqual([]);
+  });
+
+  it('reports the old text with its whitespace collapsed', () => {
+    expect(renameHeading('<h2>\n  Old\n  title </h2>', 'New').from).toBe('Old title');
+  });
+});
+
+describe('applySectionUpdate with a heading (issue #493)', () => {
+  const body = '<p>intro</p><h2 id="a">Old A</h2><p>a</p><h3 id="b">B</h3><p>b</p>';
+
+  it('renames the heading and leaves the content byte for byte when content is omitted', () => {
+    const result = applySectionUpdate(body, 1, undefined, 'New A');
+    expect(result).toMatchInlineSnapshot(`
+      {
+        "body": "<p>intro</p><h2 id="a">New A</h2><p>a</p><h3 id="b">B</h3><p>b</p>",
+        "contentHeadings": 0,
+        "introLost": null,
+        "renamed": {
+          "anchors": [
+            "a",
+          ],
+          "changed": true,
+          "from": "Old A",
+          "inlineMarkupLost": false,
+          "tag": "h2",
+          "to": "New A",
+        },
+        "sectionsBefore": 3,
+        "stripped": null,
+      }
+    `);
+  });
+
+  it('renames the heading and replaces the content in one update', () => {
+    expect(applySectionUpdate(body, 2, '<p>new</p>', 'New B').body).toBe(
+      '<p>intro</p><h2 id="a">Old A</h2><p>a</p><h3 id="b">New B</h3><p>new</p>',
+    );
+  });
+
+  it('strips a leading heading that repeats the new heading', () => {
+    const result = applySectionUpdate(body, 1, '<h2>New A</h2><p>x</p>', 'New A');
+    expect(result.stripped).toEqual({ tag: 'h2', text: 'New A' });
+    expect(result.body).toBe('<p>intro</p><h2 id="a">New A</h2><p>x</p><h3 id="b">B</h3><p>b</p>');
+  });
+
+  it('strips a leading heading that repeats the old heading', () => {
+    const result = applySectionUpdate(body, 1, '<h2>Old A</h2><p>x</p>', 'New A');
+    expect(result.stripped).toEqual({ tag: 'h2', text: 'Old A' });
+    expect(parseSections(result.body)).toHaveLength(3);
+  });
+
+  it('leaves the heading markup untouched when the new text equals the old one', () => {
+    const marked = '<h2 id="f">Fish <em>Chips</em></h2><p>x</p>';
+    const result = applySectionUpdate(marked, 0, undefined, ' Fish  Chips ');
+    expect(result.body).toBe(marked);
+    expect(result.renamed).toEqual({
+      tag: 'h2',
+      from: 'Fish Chips',
+      to: 'Fish Chips',
+      changed: false,
+      inlineMarkupLost: false,
+      anchors: [],
+    });
+  });
+
+  it('reports no rename when no heading is given', () => {
+    expect(applySectionUpdate(body, 1, '<p>x</p>').renamed).toBeNull();
+  });
+
+  it('refuses to rename the heading-less intro', () => {
+    expect(() => applySectionUpdate(body, 0, undefined, 'Intro')).toThrow(
+      'Section [0] is the heading-less intro: it has no heading to rename. Pass content only, or pick a heading section from get_article_outline.',
+    );
+  });
+
+  it('keeps the out-of-range error when renaming', () => {
+    expect(() => applySectionUpdate(body, 9, undefined, 'X')).toThrow(
+      'Section index 9 out of range (valid: 0-2)',
     );
   });
 });

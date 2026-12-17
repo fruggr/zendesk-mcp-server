@@ -135,11 +135,10 @@ export const TICKET_FIELD_SCAN_MAX_PAGES = positiveIntEnv('TICKET_FIELD_SCAN_MAX
 // "move to top" must not silently rewrite hundreds of articles.
 export const REORDER_CONFIRM_THRESHOLD = positiveIntEnv('REORDER_CONFIRM_THRESHOLD', 20);
 
-// Thresholds used to nudge callers toward section-scoped article tools
+// Body size from which get_article nudges callers toward section-scoped article tools
 // (get_article_outline / get_article_section / update_article_section)
 // instead of fetching/rewriting the full body.
 export const LARGE_ARTICLE_BODY_CHARS = 3_000;
-export const LARGE_ARTICLE_SECTION_COUNT = 4;
 
 export const getBaseUrl = (subdomain: string): string => `https://${subdomain}.zendesk.com/api/v2`;
 
