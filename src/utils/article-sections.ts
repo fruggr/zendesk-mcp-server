@@ -169,13 +169,10 @@ export const renameHeading = (
   }
   if (!placed) rebuilt.push(...newText);
   heading.empty().append(rebuilt);
-  const anchors = heading
-    .find(ANCHOR)
-    .addBack(ANCHOR)
-    .toArray()
-    // Stryker disable next-line StringLiteral: ANCHOR selects only elements with an id or a
-    // name, so the empty fallback is unreachable and only satisfies the types.
-    .map((el) => $(el).attr('id') ?? $(el).attr('name') ?? '');
+  const anchorElements = heading.find(ANCHOR).addBack(ANCHOR).toArray();
+  // Stryker disable next-line StringLiteral: ANCHOR selects only elements with an id or a
+  // name, so the empty fallback is unreachable and only satisfies the types.
+  const anchors = anchorElements.map((el) => $(el).attr('id') ?? $(el).attr('name') ?? '');
   return { html: $.html(), from, inlineMarkupLost, anchors };
 };
 
