@@ -2138,8 +2138,25 @@ describe('help center tools', () => {
         expect(text).toMatchInlineSnapshot(`
           "Section [1] "New title" updated for article #5000 (en-us).
           New word count: 2.
-          Heading renamed: <h2> "Old title" -> "New title" (level, id and other attributes kept, so links to it still work)."
+          Heading renamed: <h2> "Old title" -> "New title" (level kept; anchor #adresse kept, so links to it still work)."
         `);
+      });
+
+      it('warns that a heading without id or named anchor has no stable link target', async () => {
+        stubBody('<h2>Billing</h2><p>x</p>');
+        const text = await run({ section_index: 0, heading: 'Payments' });
+        expect(text).toMatchInlineSnapshot(`
+          "Section [0] "Payments" updated for article #5000 (en-us).
+          New word count: 1.
+          Heading renamed: <h2> "Billing" -> "Payments" (level kept).
+          Note: the heading has no id or named anchor, so a link that targeted it through an anchor built from its old text no longer matches."
+        `);
+      });
+
+      it('names every anchor it kept', async () => {
+        stubBody('<h2 id="a"><a name="legacy">Old</a></h2><p>x</p>');
+        const text = await run({ section_index: 0, heading: 'New' });
+        expect(text).toContain('(level kept; anchor #a, #legacy kept, so links to it still work).');
       });
 
       it('renames the heading and replaces the content in a single write', async () => {
@@ -2155,7 +2172,7 @@ describe('help center tools', () => {
         expect(text).toMatchInlineSnapshot(`
           "Section [1] "New title" updated for article #5000 (en-us).
           New word count: 1.
-          Heading renamed: <h2> "Old title" -> "New title" (level, id and other attributes kept, so links to it still work).
+          Heading renamed: <h2> "Old title" -> "New title" (level kept; anchor #adresse kept, so links to it still work).
           Note: removed a leading <h2> "New title" from content; the section heading is kept automatically and is not part of content."
         `);
       });
@@ -2166,14 +2183,24 @@ describe('help center tools', () => {
         expect(text).toMatchInlineSnapshot(`
           "Section [0] "Fish" updated for article #5000 (en-us).
           New word count: 1.
-          Heading renamed: <h2> "Fish & Chips" -> "Fish" (level, id and other attributes kept, so links to it still work).
+          Heading renamed: <h2> "Fish & Chips" -> "Fish" (level kept; anchor #f kept, so links to it still work).
           Note: the old heading's inline markup (emphasis, code, links) was dropped; the heading is now plain text."
         `);
       });
 
-      it('reports an unchanged heading when the text is the same', async () => {
-        stubBody(RENAME_BODY);
+      it('writes nothing when the heading is unchanged and no content is given', async () => {
+        const puts = stubBody(RENAME_BODY);
         const text = await run({ section_index: 1, heading: 'Old title' });
+        expect(puts).toEqual([]);
+        expect(text).toMatchInlineSnapshot(
+          `"Nothing written to article #5000 (en-us): section [1] <h2> already reads "Old title"."`,
+        );
+      });
+
+      it('still writes the content when only the heading is unchanged', async () => {
+        const puts = stubBody(RENAME_BODY);
+        const text = await run({ section_index: 1, heading: 'Old title', content: '<p>new</p>' });
+        expect(puts).toHaveLength(1);
         expect(text).toContain('Heading unchanged: <h2> already reads "Old title".');
       });
 

@@ -499,6 +499,7 @@ describe('renameHeading (issue #493)', () => {
       html: '<h2 id="adresse" class="x">New title</h2>',
       from: 'Old title',
       inlineMarkupLost: false,
+      anchors: ['adresse'],
     });
   });
 
@@ -513,6 +514,7 @@ describe('renameHeading (issue #493)', () => {
       html: '<h2><a name="x"> </a>New</h2>',
       from: 'Old',
       inlineMarkupLost: false,
+      anchors: ['x'],
     });
   });
 
@@ -524,7 +526,55 @@ describe('renameHeading (issue #493)', () => {
 
   it('flags inline markup that carried text, which the plain-text heading drops', () => {
     const result = renameHeading('<h2>Fish &amp; <em>Chips</em></h2>', 'Fish');
-    expect(result).toEqual({ html: '<h2>Fish</h2>', from: 'Fish & Chips', inlineMarkupLost: true });
+    expect(result).toEqual({
+      html: '<h2>Fish</h2>',
+      from: 'Fish & Chips',
+      inlineMarkupLost: true,
+      anchors: [],
+    });
+  });
+
+  it('keeps an anchor that wrapped the old text, emptied, so links keep their target', () => {
+    expect(renameHeading('<h2><a name="install" class="c">Install</a></h2>', 'Setup')).toEqual({
+      html: '<h2><a name="install" class="c"></a>Setup</h2>',
+      from: 'Install',
+      inlineMarkupLost: true,
+      anchors: ['install'],
+    });
+  });
+
+  it('keeps an anchor nested in a text-bearing element', () => {
+    expect(renameHeading('<h2><strong><span id="faq">FAQ</span></strong></h2>', 'Q&A').html).toBe(
+      '<h2><span id="faq"></span>Q&amp;A</h2>',
+    );
+  });
+
+  it('keeps text-less children where they were around the text', () => {
+    expect(
+      renameHeading(
+        '<h2 id="x">\n<a name="l"></a>Title<a class="permalink" href="#x"></a><br></h2>',
+        'New',
+      ).html,
+    ).toBe('<h2 id="x">\n<a name="l"></a>New<a class="permalink" href="#x"></a><br></h2>');
+  });
+
+  it('puts the new text in the place of the first text and drops the later ones', () => {
+    expect(renameHeading('<h2><a name="a"></a>One <em>two</em> three<br></h2>', 'New').html).toBe(
+      '<h2><a name="a"></a>New<br></h2>',
+    );
+  });
+
+  it('writes the text into an empty heading', () => {
+    expect(renameHeading('<h2 id="e"></h2>', 'Filled')).toEqual({
+      html: '<h2 id="e">Filled</h2>',
+      from: '',
+      inlineMarkupLost: false,
+      anchors: ['e'],
+    });
+  });
+
+  it('reports no anchor when the heading carries none', () => {
+    expect(renameHeading('<h2>Billing</h2>', 'Payments').anchors).toEqual([]);
   });
 
   it('reports the old text with its whitespace collapsed', () => {
@@ -543,6 +593,9 @@ describe('applySectionUpdate with a heading (issue #493)', () => {
         "contentHeadings": 0,
         "introLost": null,
         "renamed": {
+          "anchors": [
+            "a",
+          ],
           "changed": true,
           "from": "Old A",
           "inlineMarkupLost": false,
@@ -583,6 +636,7 @@ describe('applySectionUpdate with a heading (issue #493)', () => {
       to: 'Fish Chips',
       changed: false,
       inlineMarkupLost: false,
+      anchors: [],
     });
   });
 

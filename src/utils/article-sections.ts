@@ -24,6 +24,8 @@ export interface Section {
 
 const HEADING_LEVELS = new Set(['h1', 'h2', 'h3']);
 
+const ANCHOR = '[id], [name]';
+
 const WHITESPACE_RUN = /\s+/;
 
 const countWords = (text: string): number => {
@@ -132,20 +134,47 @@ export const replaceSectionContent = (
     .join('');
 };
 
-// A rename keeps the tag (so the level), every attribute (so the `id` that anchors and
-// links point to) and text-less children such as a legacy `<a name>`. The new text is a
-// text node, so markup in it is escaped rather than parsed.
+// A rename keeps the tag (so the level), its attributes, text-less children in place
+// (a legacy `<a name>`, a trailing permalink icon) and every `id` / `name` anchor, even one
+// on an element that wrapped the old text: links to the heading keep their target. The new
+// text takes the place of the first text-bearing node, as a text node, so markup is escaped.
 export const renameHeading = (
   headingHtml: string,
   text: string,
-): { html: string; from: string; inlineMarkupLost: boolean } => {
+): { html: string; from: string; inlineMarkupLost: boolean; anchors: string[] } => {
   const $ = cheerio.load(headingHtml, null, false);
   const heading = $.root().children().first();
   const from = normalizeText(heading.text());
-  const elements = heading.children().toArray();
-  const kept = elements.filter((el) => $(el).text().trim() === '');
-  heading.empty().append(kept).append($('<span>').text(text).contents());
-  return { html: $.html(), from, inlineMarkupLost: kept.length < elements.length };
+  const newText = $('<span>').text(text).contents().toArray();
+  const children = heading.contents().toArray();
+  const rebuilt: typeof children = [];
+  let placed = false;
+  let inlineMarkupLost = false;
+  for (const node of children) {
+    if ($(node).text().trim() === '') {
+      rebuilt.push(node);
+      continue;
+    }
+    if (node.type === 'tag') {
+      inlineMarkupLost = true;
+      // Each anchor-bearing element survives empty: its target, without the old text.
+      for (const el of $(node).find(ANCHOR).addBack(ANCHOR).toArray()) {
+        rebuilt.push(...$(el).clone().empty().toArray());
+      }
+    }
+    if (!placed) {
+      rebuilt.push(...newText);
+      placed = true;
+    }
+  }
+  if (!placed) rebuilt.push(...newText);
+  heading.empty().append(rebuilt);
+  const anchors = heading
+    .find(ANCHOR)
+    .addBack(ANCHOR)
+    .toArray()
+    .map((el) => $(el).attr('id') ?? $(el).attr('name') ?? '');
+  return { html: $.html(), from, inlineMarkupLost, anchors };
 };
 
 export interface StrippedHeading {
@@ -203,6 +232,7 @@ export interface RenamedHeading {
   to: string;
   changed: boolean;
   inlineMarkupLost: boolean;
+  anchors: string[];
 }
 
 const renameTarget = (
@@ -213,11 +243,18 @@ const renameTarget = (
   if (to === normalizeText(target.heading)) {
     return {
       html: target.headingHtml,
-      renamed: { tag: target.headingTag, from: to, to, changed: false, inlineMarkupLost: false },
+      renamed: {
+        tag: target.headingTag,
+        from: to,
+        to,
+        changed: false,
+        inlineMarkupLost: false,
+        anchors: [],
+      },
     };
   }
-  const { html, from, inlineMarkupLost } = renameHeading(target.headingHtml, to);
-  return { html, renamed: { tag: target.headingTag, from, to, changed: true, inlineMarkupLost } };
+  const { html, ...renamed } = renameHeading(target.headingHtml, to);
+  return { html, renamed: { tag: target.headingTag, to, changed: true, ...renamed } };
 };
 
 // Wraps `replaceSectionContent` with the guards a write needs. The intro has an empty

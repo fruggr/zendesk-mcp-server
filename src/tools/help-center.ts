@@ -694,8 +694,16 @@ const headingRenameNotes = (renamed: RenamedHeading | null): string[] => {
   if (!renamed.changed) {
     return [`Heading unchanged: <${renamed.tag}> already reads "${renamed.to}".`];
   }
+  const anchors = renamed.anchors.map((a) => `#${a}`).join(', ');
   return [
-    `Heading renamed: <${renamed.tag}> "${renamed.from}" -> "${renamed.to}" (level, id and other attributes kept, so links to it still work).`,
+    renamed.anchors.length > 0
+      ? `Heading renamed: <${renamed.tag}> "${renamed.from}" -> "${renamed.to}" (level kept; anchor ${anchors} kept, so links to it still work).`
+      : `Heading renamed: <${renamed.tag}> "${renamed.from}" -> "${renamed.to}" (level kept).`,
+    ...(renamed.anchors.length === 0
+      ? [
+          'Note: the heading has no id or named anchor, so a link that targeted it through an anchor built from its old text no longer matches.',
+        ]
+      : []),
     ...(renamed.inlineMarkupLost
       ? [
           "Note: the old heading's inline markup (emphasis, code, links) was dropped; the heading is now plain text.",
@@ -2544,7 +2552,7 @@ export const createHelpCenterTools = (env: ToolEnv): ToolDefinition[] => {
       readOnly: false,
       title: 'Update Article Section',
       description:
-        "Replace one section's content (heading excluded), heading text, or both, in one locale of an article. The rest of the article is kept. A leading heading in content repeating the old or new section heading is dropped; any other h1-h3 creates sections and shifts later indexes (the reply warns). A rename keeps the heading level and id, so links to it still work.",
+        "Replace one section's content (heading excluded), heading text, or both, in one locale of an article. The rest of the article is kept. A leading heading in content repeating the old or new section heading is dropped; any other h1-h3 creates sections and shifts later indexes (the reply warns). A rename keeps the heading level and its id or named anchors, so links that target them still work.",
       inputSchema: z.object({
         article_id: z.number().int().describe(ARTICLE_ID_DESC),
         locale: z.string().describe('Locale of the translation to edit.'),
@@ -2568,7 +2576,7 @@ export const createHelpCenterTools = (env: ToolEnv): ToolDefinition[] => {
           .regex(SINGLE_LINE, 'heading must be a single line')
           .optional()
           .describe(
-            'New heading text for the section, as plain text: markup is escaped and Markdown is not converted. Keeps the heading level (h1-h3), its id and other attributes, so anchors and links to it still work. Omit to keep the current heading; not allowed on the heading-less intro. The article title is not a heading: change it with update_article_translation.',
+            'New heading text for the section, as plain text: markup is escaped and Markdown is not converted. Keeps the heading level (h1-h3), its attributes and every id or named anchor in it, so links that target them still work. Omit to keep the current heading; not allowed on the heading-less intro. The article title is not a heading: change it with update_article_translation.',
           ),
         format: z
           .enum(['html', 'markdown'])
@@ -2619,6 +2627,16 @@ export const createHelpCenterTools = (env: ToolEnv): ToolDefinition[] => {
           sectionsBefore,
           renamed,
         } = applySectionUpdate(translation.body, section_index, newSectionHtml, heading);
+        if (content === undefined && renamed?.changed === false) {
+          return {
+            content: [
+              {
+                type: 'text',
+                text: `Nothing written to article #${article_id} (${locale}): section [${section_index}] <${renamed.tag}> already reads "${renamed.to}".`,
+              },
+            ],
+          };
+        }
         const { translation: updated } = await helpCenterPut<{ translation: ZendeskTranslation }>(
           hcSubdomain,
           token,
