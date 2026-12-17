@@ -173,6 +173,8 @@ export const renameHeading = (
     .find(ANCHOR)
     .addBack(ANCHOR)
     .toArray()
+    // Stryker disable next-line StringLiteral: ANCHOR selects only elements with an id or a
+    // name, so the empty fallback is unreachable and only satisfies the types.
     .map((el) => $(el).attr('id') ?? $(el).attr('name') ?? '');
   return { html: $.html(), from, inlineMarkupLost, anchors };
 };
