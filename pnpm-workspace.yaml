@@ -13,6 +13,13 @@ allowBuilds:
 # further. Keep it equal to the top-level minimumReleaseAge in renovate.json.
 minimumReleaseAge: 4320
 
+# TEMPORARY: lets TypeScript 7.1.2 (published 2026-12-17) in before it ages out,
+# to validate tsgo under Android/Termux PRoot. Remove once it is older than
+# minimumReleaseAge (after 2026-12-20T21:10Z).
+minimumReleaseAgeExclude:
+  - typescript@7.1.2
+  - '@typescript/typescript-*@7.1.2'
+
 overrides:
   ip-address: ^10.2.0
   conventional-changelog-writer: ^9.2.0
