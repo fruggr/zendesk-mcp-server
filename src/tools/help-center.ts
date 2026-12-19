@@ -694,7 +694,7 @@ const headingRenameNotes = (renamed: RenamedHeading | null): string[] => {
   const anchors = renamed.anchors.map((a) => `#${a}`).join(', ');
   return [
     renamed.anchors.length > 0
-      ? `Heading renamed: <${renamed.tag}> "${renamed.from}" -> "${renamed.to}" (level kept; anchor ${anchors} kept, so links to it still work).`
+      ? `Heading renamed: <${renamed.tag}> "${renamed.from}" -> "${renamed.to}" (level kept; ${renamed.anchors.length === 1 ? `anchor ${anchors} kept, so links to it` : `anchors ${anchors} kept, so links to them`} still work).`
       : `Heading renamed: <${renamed.tag}> "${renamed.from}" -> "${renamed.to}" (level kept).`,
     ...(renamed.anchors.length === 0
       ? [

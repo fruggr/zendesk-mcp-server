@@ -2172,7 +2172,9 @@ describe('help center tools', () => {
       it('names every anchor it kept', async () => {
         stubBody('<h2 id="a"><a name="legacy">Old</a></h2><p>x</p>');
         const text = await run({ section_index: 0, heading: 'New' });
-        expect(text).toContain('(level kept; anchor #a, #legacy kept, so links to it still work).');
+        expect(text).toContain(
+          '(level kept; anchors #a, #legacy kept, so links to them still work).',
+        );
       });
 
       it('renames the heading and replaces the content in a single write', async () => {
