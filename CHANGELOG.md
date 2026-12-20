@@ -1,3 +1,24 @@
+## [3.16.0](https://github.com/fruggr/zendesk-mcp-server/compare/v3.15.0...v3.16.0) (2026-12-20)
+
+### Features
+
+* **help-center:** rename a section heading with update_article_section ([#499](https://github.com/fruggr/zendesk-mcp-server/issues/499)) ([8f960c9](https://github.com/fruggr/zendesk-mcp-server/commit/8f960c93f9df47d085fb5bc5861777112ce4cb5d)), closes [#493](https://github.com/fruggr/zendesk-mcp-server/issues/493), references [#beta](https://github.com/fruggr/zendesk-mcp-server/issues/beta)
+
+<details>
+<summary>🔧 Internal changes (chore, ci, build, refactor, tests, docs…)</summary>
+
+### Chores
+
+* **deps:** update dependencies ([#489](https://github.com/fruggr/zendesk-mcp-server/issues/489)) ([e25ccea](https://github.com/fruggr/zendesk-mcp-server/commit/e25cceafb4d6e8df9ec9b875bb240f18643e6266))
+* **deps:** update dependencies ([#497](https://github.com/fruggr/zendesk-mcp-server/issues/497)) ([7f3c590](https://github.com/fruggr/zendesk-mcp-server/commit/7f3c590ece51108f8159603055104abf621c36dc))
+* **deps:** update pnpm to v12.27.0 ([#490](https://github.com/fruggr/zendesk-mcp-server/issues/490)) ([1ca32e7](https://github.com/fruggr/zendesk-mcp-server/commit/1ca32e766c3406a64d2c25ba228664c9bcb52a96))
+* **deps:** update pnpm to v12.28.0 ([#492](https://github.com/fruggr/zendesk-mcp-server/issues/492)) ([7ed45a5](https://github.com/fruggr/zendesk-mcp-server/commit/7ed45a505f196367ddca8cefa68ea597daacf65c))
+* **deps:** update pnpm to v12.29.0 ([#496](https://github.com/fruggr/zendesk-mcp-server/issues/496)) ([f756b1d](https://github.com/fruggr/zendesk-mcp-server/commit/f756b1d5f6e0dcb74648421e2765abee5c5c72a3))
+* **deps:** update pnpm to v12.30.0 ([#501](https://github.com/fruggr/zendesk-mcp-server/issues/501)) ([738213d](https://github.com/fruggr/zendesk-mcp-server/commit/738213d2d991d808a230ca8d48bdbce3226fdc7e))
+* **docker:** rebuild node.js 24.24.0-alpine3.24 (5d0a6ab to 1103ff9) ([#498](https://github.com/fruggr/zendesk-mcp-server/issues/498)) ([50c6f07](https://github.com/fruggr/zendesk-mcp-server/commit/50c6f07ee12b8d5d42995ab776360db11f39066f))
+* **docker:** update node.js to v24.24.0-alpine3.24 ([#495](https://github.com/fruggr/zendesk-mcp-server/issues/495)) ([34ed74b](https://github.com/fruggr/zendesk-mcp-server/commit/34ed74bb0984e1c271f821e5137d397931fe0224))
+</details>
+
 ## [3.15.0](https://github.com/fruggr/zendesk-mcp-server/compare/v3.14.0...v3.15.0) (2026-12-06)
 
 ### Features
