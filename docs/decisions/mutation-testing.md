@@ -91,7 +91,7 @@ Three routes were considered:
 
 | Route | Verdict |
 | --- | --- |
-| pnpm scoped override to feed Stryker the `typescript-legacy` (TS 6) alias | **Impossible.** `overrides` redirect *declared* dependencies; `typescript` is undeclared here, so there is nothing to override. |
+| pnpm scoped override to feed Stryker a TS 6 alias | **Impossible.** `overrides` redirect *declared* dependencies; `typescript` is undeclared here, so there is nothing to override. |
 | `inPlace: true`, which skips the preprocessor | **Rejected.** It mutates the real source files instead of a sandbox copy — a crashed run leaves the working tree corrupted. |
 | **Point `tsconfigFile` at a file that does not exist** | **Applied.** |
 
