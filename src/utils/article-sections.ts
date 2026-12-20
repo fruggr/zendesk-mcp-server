@@ -24,6 +24,8 @@ export interface Section {
 
 const HEADING_LEVELS = new Set(['h1', 'h2', 'h3']);
 
+const ANCHOR = '[id], [name]';
+
 const WHITESPACE_RUN = /\s+/;
 
 const countWords = (text: string): number => {
@@ -114,6 +116,7 @@ export const replaceSectionContent = (
   html: string,
   sectionIndex: number,
   newHtml: string,
+  newHeadingHtml?: string,
 ): string => {
   const sections = parseSections(html);
   if (sectionIndex < 0 || sectionIndex >= sections.length) {
@@ -123,8 +126,55 @@ export const replaceSectionContent = (
   }
 
   return sections
-    .map((section, idx) => `${section.headingHtml}${idx === sectionIndex ? newHtml : section.html}`)
+    .map((section, idx) =>
+      idx === sectionIndex
+        ? `${newHeadingHtml ?? section.headingHtml}${newHtml}`
+        : `${section.headingHtml}${section.html}`,
+    )
     .join('');
+};
+
+// A rename keeps the tag (so the level), its attributes, text-less children in place
+// (a legacy `<a name>`, a trailing permalink icon) and every `id` / `name` anchor, even one
+// on an element that wrapped the old text: links to the heading keep their target. The new
+// text takes the place of the first text-bearing node, as a text node, so markup is escaped.
+export const renameHeading = (
+  headingHtml: string,
+  text: string,
+): { html: string; from: string; inlineMarkupLost: boolean; anchors: string[] } => {
+  const $ = cheerio.load(headingHtml, null, false);
+  const heading = $.root().children().first();
+  const from = normalizeText(heading.text());
+  const newText = $('<span>').text(text).contents().toArray();
+  const children = heading.contents().toArray();
+  const rebuilt: typeof children = [];
+  let placed = false;
+  let inlineMarkupLost = false;
+  for (const node of children) {
+    if ($(node).text().trim() === '') {
+      rebuilt.push(node);
+      continue;
+    }
+    if (node.type === 'tag') {
+      inlineMarkupLost = true;
+      // Each anchor-bearing element survives empty: its target, without the old text.
+      for (const el of $(node).find(ANCHOR).addBack(ANCHOR).toArray()) {
+        rebuilt.push(...$(el).clone().empty().toArray());
+      }
+    }
+    if (!placed) {
+      rebuilt.push(...newText);
+      placed = true;
+    }
+  }
+  if (!placed) rebuilt.push(...newText);
+  heading.empty().append(rebuilt);
+  const anchorElements = heading.find(ANCHOR).addBack(ANCHOR).toArray();
+  // An element may carry both an id and a name: each is a link target of its own.
+  // An empty value targets nothing, so it is no anchor to report.
+  const targets = anchorElements.flatMap((el) => [$(el).attr('id'), $(el).attr('name')]);
+  const anchors = [...new Set(targets.filter((t): t is string => t !== undefined && t !== ''))];
+  return { html: $.html(), from, inlineMarkupLost, anchors };
 };
 
 export interface StrippedHeading {
@@ -176,35 +226,91 @@ const introLoss = (target: Section | undefined, contentSections: Section[]): Int
   return first.level > 0 ? 'heading-led' : null;
 };
 
+export interface RenamedHeading {
+  tag: string;
+  from: string;
+  to: string;
+  changed: boolean;
+  inlineMarkupLost: boolean;
+  anchors: string[];
+}
+
+const renameTarget = (
+  target: Section,
+  heading: string,
+): { html: string; renamed: RenamedHeading } => {
+  const to = normalizeText(heading);
+  if (to === normalizeText(target.heading)) {
+    return {
+      html: target.headingHtml,
+      renamed: {
+        tag: target.headingTag,
+        from: to,
+        to,
+        changed: false,
+        inlineMarkupLost: false,
+        anchors: [],
+      },
+    };
+  }
+  const { html, ...renamed } = renameHeading(target.headingHtml, to);
+  return { html, renamed: { tag: target.headingTag, to, changed: true, ...renamed } };
+};
+
 // Wraps `replaceSectionContent` with the guards a write needs. The intro has an empty
 // `headingTag`, so it never matches a leading heading: there a heading is a structure change.
+// Omitted `newHtml` keeps the section content as it is; `heading` renames the section.
 export const applySectionUpdate = (
   html: string,
   sectionIndex: number,
-  newHtml: string,
+  newHtml: string | undefined,
+  heading?: string,
 ): {
   body: string;
   stripped: StrippedHeading | null;
   contentHeadings: number;
   introLost: IntroLoss;
   sectionsBefore: number;
+  renamed: RenamedHeading | null;
 } => {
   const sections = parseSections(html);
   const target = sections[sectionIndex];
-  const { html: content, stripped } = target
-    ? stripLeadingDuplicateHeading(newHtml, target)
-    : // Stryker disable next-line ObjectLiteral: no target means an out-of-range index, which
-      // replaceSectionContent throws for below, so this fallback is never read.
-      { html: newHtml, stripped: null };
+  if (target?.level === 0 && heading !== undefined) {
+    throw new Error(
+      `Section [${sectionIndex}] is the heading-less intro: it has no heading to rename. Pass content only, or pick a heading section from get_article_outline.`,
+    );
+  }
+  const rename = target && heading !== undefined ? renameTarget(target, heading) : null;
+  // Stryker disable next-line StringLiteral: no target means an out-of-range index, which
+  // replaceSectionContent throws for below, so the empty fallback is never written.
+  const { html: content, stripped } = stripEcho(newHtml ?? target?.html ?? '', target, rename);
   const contentSections = parseSections(content);
-  const body = replaceSectionContent(html, sectionIndex, content);
+  const body = replaceSectionContent(html, sectionIndex, content, rename?.html);
   return {
     body,
     stripped,
     contentHeadings: contentSections.filter((s) => s.level > 0).length,
     introLost: introLoss(target, contentSections),
     sectionsBefore: sections.length,
+    renamed: rename?.renamed ?? null,
   };
+};
+
+// An echo of the old heading or, on a rename, of the new one: either would split the section.
+const stripEcho = (
+  content: string,
+  target: Section | undefined,
+  rename: { renamed: RenamedHeading } | null,
+): { html: string; stripped: StrippedHeading | null } => {
+  // Stryker disable next-line ObjectLiteral: no target means an out-of-range index, which
+  // replaceSectionContent throws for, so this fallback is never read.
+  if (!target) return { html: content, stripped: null };
+  const old = stripLeadingDuplicateHeading(content, target);
+  if (old.stripped || !rename) return old;
+  return stripLeadingDuplicateHeading(content, {
+    heading: rename.renamed.to,
+    headingTag: target.headingTag,
+  });
 };
 
 // Keep structural HTML that markdown flattens lossily: <pre> with inline <br>

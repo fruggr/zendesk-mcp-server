@@ -498,20 +498,36 @@ describe('help center tools', () => {
       expect(firstText(result)).toContain('update_article_section');
     });
 
-    it('prepends a hint pointing to get_article_outline on multi-section articles', async () => {
+    const withBody = (body: string) =>
       mswServer.use(
         http.get(`${HC_BASE}/articles/:id`, () =>
-          HttpResponse.json({
-            article: {
-              ...MOCK_ARTICLE,
-              body: '<h2>A</h2><p>1</p><h2>B</h2><p>2</p><h2>C</h2><p>3</p><h2>D</h2><p>4</p>',
-            },
-          }),
+          HttpResponse.json({ article: { ...MOCK_ARTICLE, body } }),
         ),
       );
-      const tool = findTool('get_article');
-      const result = await tool.handler({ article_id: 5000 });
-      expect(firstText(result)).toContain('get_article_outline');
+
+    it('leaves a short article with many sections alone: the section count is not a size', async () => {
+      withBody('<h2>A</h2><p>1</p><h2>B</h2><p>2</p><h2>C</h2><p>3</p><h2>D</h2><p>4</p>');
+      const result = await findTool('get_article').handler({ article_id: 5000 });
+      expect(firstText(result)).not.toContain('Large article');
+    });
+
+    it('triggers on the body size alone, from 3000 characters, and reports the section count', async () => {
+      const body = `<h2>A</h2><p>${'x'.repeat(2983)}</p>`;
+      expect(body).toHaveLength(3000);
+      withBody(body);
+      const result = await findTool('get_article').handler({ article_id: 5000 });
+      expect((firstText(result) ?? '').split('\n').slice(0, 4).join('\n')).toMatchInlineSnapshot(`
+        "> ⚠ Large article (3000 chars, 1 sections).
+        > For targeted edits, prefer get_article_outline + get_article_section +
+        > update_article_section to avoid re-sending the full body on each write.
+        ## How to test (5000)"
+      `);
+    });
+
+    it('stays silent one character under the threshold', async () => {
+      withBody(`<p>${'x'.repeat(2992)}</p>`);
+      const result = await findTool('get_article').handler({ article_id: 5000 });
+      expect(firstText(result)).not.toContain('Large article');
     });
   });
 
@@ -2122,6 +2138,133 @@ describe('help center tools', () => {
           '<p>Intro</p><h2 id="faq">Related articles</h2><ul><li>new</li></ul>',
         ]);
         expect(text).toContain('Note: removed a leading <h2> "Related articles"');
+      });
+    });
+
+    describe('heading rename (issue #493)', () => {
+      const RENAME_BODY =
+        '<p>Intro</p><h2 id="adresse">Old title</h2><p>keep me</p><h2 id="next">Next</h2><p>n</p>';
+
+      it('renames the heading without content, keeping its id and the section body', async () => {
+        const puts = stubBody(RENAME_BODY);
+        const text = await run({ section_index: 1, heading: 'New title' });
+        expect(puts).toEqual([
+          '<p>Intro</p><h2 id="adresse">New title</h2><p>keep me</p><h2 id="next">Next</h2><p>n</p>',
+        ]);
+        expect(text).toMatchInlineSnapshot(`
+          "Section [1] "New title" updated for article #5000 (en-us).
+          New word count: 2.
+          Heading renamed: <h2> "Old title" -> "New title" (level kept; anchor #adresse kept, so links to it still work)."
+        `);
+      });
+
+      it('warns that a heading without id or named anchor has no stable link target', async () => {
+        stubBody('<h2>Billing</h2><p>x</p>');
+        const text = await run({ section_index: 0, heading: 'Payments' });
+        expect(text).toMatchInlineSnapshot(`
+          "Section [0] "Payments" updated for article #5000 (en-us).
+          New word count: 1.
+          Heading renamed: <h2> "Billing" -> "Payments" (level kept).
+          Note: the heading has no id or named anchor, so a link that targeted it through an anchor built from its old text no longer matches."
+        `);
+      });
+
+      it('names every anchor it kept', async () => {
+        stubBody('<h2 id="a"><a name="legacy">Old</a></h2><p>x</p>');
+        const text = await run({ section_index: 0, heading: 'New' });
+        expect(text).toContain(
+          '(level kept; anchors #a, #legacy kept, so links to them still work).',
+        );
+      });
+
+      it('renames the heading and replaces the content in a single write', async () => {
+        const puts = stubBody(RENAME_BODY);
+        const text = await run({
+          section_index: 1,
+          heading: 'New title',
+          content: '<h2>New title</h2><p>fresh</p>',
+        });
+        expect(puts).toEqual([
+          '<p>Intro</p><h2 id="adresse">New title</h2><p>fresh</p><h2 id="next">Next</h2><p>n</p>',
+        ]);
+        expect(text).toMatchInlineSnapshot(`
+          "Section [1] "New title" updated for article #5000 (en-us).
+          New word count: 1.
+          Heading renamed: <h2> "Old title" -> "New title" (level kept; anchor #adresse kept, so links to it still work).
+          Note: removed a leading <h2> "New title" from content; the section heading is kept automatically and is not part of content."
+        `);
+      });
+
+      it('says when the inline markup of the old heading was dropped', async () => {
+        stubBody('<h2 id="f">Fish &amp; <em>Chips</em></h2><p>x</p>');
+        const text = await run({ section_index: 0, heading: 'Fish' });
+        expect(text).toMatchInlineSnapshot(`
+          "Section [0] "Fish" updated for article #5000 (en-us).
+          New word count: 1.
+          Heading renamed: <h2> "Fish & Chips" -> "Fish" (level kept; anchor #f kept, so links to it still work).
+          Note: the old heading's inline markup (emphasis, code, links) was dropped; the heading is now plain text."
+        `);
+      });
+
+      it('writes nothing when the heading is unchanged and no content is given', async () => {
+        const puts = stubBody(RENAME_BODY);
+        const text = await run({ section_index: 1, heading: 'Old title' });
+        expect(puts).toEqual([]);
+        expect(text).toMatchInlineSnapshot(
+          `"Nothing written to article #5000 (en-us): section [1] <h2> already reads "Old title"."`,
+        );
+      });
+
+      it('still writes the content when only the heading is unchanged', async () => {
+        const puts = stubBody(RENAME_BODY);
+        const text = await run({ section_index: 1, heading: 'Old title', content: '<p>new</p>' });
+        expect(puts).toHaveLength(1);
+        expect(text).toContain('Heading unchanged: <h2> already reads "Old title".');
+      });
+
+      it('refuses to rename the intro, before any write', async () => {
+        const puts = stubBody(RENAME_BODY);
+        await expect(run({ section_index: 0, heading: 'Intro' })).rejects.toThrow(
+          'Section [0] is the heading-less intro',
+        );
+        expect(puts).toEqual([]);
+      });
+
+      it('refuses a call with neither content nor heading, before reading the article', async () => {
+        let reads = 0;
+        mswServer.use(
+          http.get(`${HC_BASE}/articles/:id/translations/:locale`, () => {
+            reads += 1;
+            return HttpResponse.json({ translation: MOCK_TRANSLATION });
+          }),
+        );
+        await expect(run({ section_index: 1 })).rejects.toThrow(
+          'Nothing to write: pass content to replace the section body, heading to rename its heading, or both.',
+        );
+        expect(reads).toBe(0);
+      });
+
+      it('makes content optional and validates heading as one non-blank line', () => {
+        const schema = findTool('update_article_section').inputSchema;
+        const base = { article_id: 5000, locale: 'fr', section_index: 1 };
+        expect(schema.safeParse(base).success).toBe(true);
+        expect(schema.parse({ ...base, heading: '  New  ' })).toMatchObject({ heading: 'New' });
+        expect(schema.safeParse({ ...base, heading: '   ' }).success).toBe(false);
+        expect(schema.safeParse({ ...base, heading: 'a\nb' }).success).toBe(false);
+        expect(schema.safeParse({ ...base, heading: 'a\rb' }).success).toBe(false);
+        const json = z.toJSONSchema(schema, { io: 'input' }) as {
+          required: string[];
+          properties: Record<string, { description?: string }>;
+        };
+        expect(json.required).toEqual(['article_id', 'locale', 'section_index']);
+        expect(json.properties['heading']?.description).toContain('id');
+        expect(json.properties['content']?.description).toContain('Omit');
+      });
+
+      it('says in the first sentence that the heading text can be replaced', () => {
+        const tool = findTool('update_article_section');
+        const firstSentence = tool.description.slice(0, tool.description.indexOf('. ') + 1);
+        expect(firstSentence).toContain('heading text');
       });
     });
 

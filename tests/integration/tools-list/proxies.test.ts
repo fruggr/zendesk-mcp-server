@@ -110,7 +110,7 @@ it('exposes the help_center proxy unchanged', async () => {
     - list_article_attachments(article_id*): List an article's attachments, inline and block: id, file name, type, size, no bytes.
     - get_article_outline(article_id*, locale): Outline an article in one locale: its h1-h3 sections with word counts, and its translations with their outdated flag.
     - get_article_section(article_id*, locale*, section_index*, format): Read one section of an article in a locale; get its index from get_article_outline.
-    - update_article_section(article_id*, locale*, section_index*, content*, format): Replace one section of an article in a locale, heading excluded, keeping the rest of the article. (write)
+    - update_article_section(article_id*, locale*, section_index*, content, heading, format): Replace one section's content (heading excluded), heading text, or both, in one locale of an article. (write)
     - compare_translations(article_id*, source_locale*, target_locale*): Compare two locales of an article to see whether the target translation needs work, as separate signals.
     - create_article_attachment(article_id*, file_name*, file_base64*, content_type): Upload a file to an article and return the created attachment (id, name, type, size). (write)",
               "type": "string",

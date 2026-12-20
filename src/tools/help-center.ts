@@ -15,7 +15,6 @@ import {
   CONTENT_TAGS_MAX_PAGE_SIZE,
   DEFAULT_PAGE_SIZE,
   LARGE_ARTICLE_BODY_CHARS,
-  LARGE_ARTICLE_SECTION_COUNT,
   MAX_BASE64_INPUT_CHARS,
   MAX_BASE64_INPUT_MB,
   MAX_PAGE_SIZE,
@@ -45,7 +44,12 @@ import {
   type ReorderTarget,
   type ReorderWrite,
 } from '../utils/article-order';
-import type { IntroLoss, Section, StrippedHeading } from '../utils/article-sections';
+import type {
+  IntroLoss,
+  RenamedHeading,
+  Section,
+  StrippedHeading,
+} from '../utils/article-sections';
 import {
   formatArticle,
   formatArticleSummary,
@@ -485,17 +489,15 @@ const renderGapReport = (report: GapReport): string => {
   );
 };
 
-const largeArticleHint = (body: string, sectionCount: number): string | null => {
-  if (body.length < LARGE_ARTICLE_BODY_CHARS && sectionCount < LARGE_ARTICLE_SECTION_COUNT) {
-    return null;
-  }
-  return [
+// Size alone decides: re-sending the whole body costs by its length, whatever its section
+// count, which the hint only reports.
+const largeArticleHint = (body: string, sectionCount: number): string =>
+  [
     `> ⚠ Large article (${body.length} chars, ${sectionCount} sections).`,
     '> For targeted edits, prefer get_article_outline + get_article_section +',
     '> update_article_section to avoid re-sending the full body on each write.',
     '',
   ].join('\n');
-};
 
 // Returned when a reorder's position writes are (or would be) silently ignored
 // because the section is sorted automatically. No API field exposes the sort
@@ -680,6 +682,31 @@ const structureWarning = (r: SectionUpdateReport): string[] => {
     ];
   }
   return [];
+};
+
+const SINGLE_LINE = /^[^\r\n]*$/;
+
+const headingRenameNotes = (renamed: RenamedHeading | null): string[] => {
+  if (!renamed) return [];
+  if (!renamed.changed) {
+    return [`Heading unchanged: <${renamed.tag}> already reads "${renamed.to}".`];
+  }
+  const anchors = renamed.anchors.map((a) => `#${a}`).join(', ');
+  return [
+    renamed.anchors.length > 0
+      ? `Heading renamed: <${renamed.tag}> "${renamed.from}" -> "${renamed.to}" (level kept; ${renamed.anchors.length === 1 ? `anchor ${anchors} kept, so links to it` : `anchors ${anchors} kept, so links to them`} still work).`
+      : `Heading renamed: <${renamed.tag}> "${renamed.from}" -> "${renamed.to}" (level kept).`,
+    ...(renamed.anchors.length === 0
+      ? [
+          'Note: the heading has no id or named anchor, so a link that targeted it through an anchor built from its old text no longer matches.',
+        ]
+      : []),
+    ...(renamed.inlineMarkupLost
+      ? [
+          "Note: the old heading's inline markup (emphasis, code, links) was dropped; the heading is now plain text.",
+        ]
+      : []),
+  ];
 };
 
 const sectionUpdateNotes = (r: SectionUpdateReport): string[] => [
@@ -957,10 +984,16 @@ export const createHelpCenterTools = (env: ToolEnv): ToolDefinition[] => {
           undefined,
         );
         const translations = await listTranslations(hcSubdomain, token, article_id);
-        const { parseSections } = await loadArticleFormat();
-        const hint = largeArticleHint(article.body, parseSections(article.body).length);
+        // Parsing loads the article pipeline: only a large article needs its section count.
+        const hint =
+          article.body.length >= LARGE_ARTICLE_BODY_CHARS
+            ? largeArticleHint(
+                article.body,
+                (await loadArticleFormat()).parseSections(article.body).length,
+              )
+            : '';
         const text =
-          (hint ?? '') +
+          hint +
           formatArticle(article) +
           `\n\n**Available translations**: ${translations.map((t) => t.locale).join(', ')}`;
         return {
@@ -2522,7 +2555,7 @@ export const createHelpCenterTools = (env: ToolEnv): ToolDefinition[] => {
       readOnly: false,
       title: 'Update Article Section',
       description:
-        'Replace one section of an article in a locale, heading excluded, keeping the rest of the article. A leading heading repeating the section heading is dropped; any other h1-h3 creates sections and shifts later indexes (the reply warns).',
+        "Replace one section's content (heading excluded), heading text, or both, in one locale of an article. The rest of the article is kept. A leading heading in content repeating the old or new section heading is dropped; any other h1-h3 creates sections and shifts later indexes (the reply warns). A rename keeps the heading level and its id or named anchors, so links that target them still work.",
       inputSchema: z.object({
         article_id: z.number().int().describe(ARTICLE_ID_DESC),
         locale: z.string().describe('Locale of the translation to edit.'),
@@ -2535,8 +2568,18 @@ export const createHelpCenterTools = (env: ToolEnv): ToolDefinition[] => {
           ),
         content: z
           .string()
+          .optional()
           .describe(
-            'New section content, heading excluded (and without the "## [n] hN: ..." label line). HTML, or Markdown with format="markdown".',
+            'New section content, heading excluded (and without the "## [n] hN: ..." label line). HTML, or Markdown with format="markdown". Omit to keep the current content and only rename the heading.',
+          ),
+        heading: z
+          .string()
+          .trim()
+          .min(1)
+          .regex(SINGLE_LINE, 'heading must be a single line')
+          .optional()
+          .describe(
+            'New heading text for the section, as plain text: markup is escaped and Markdown is not converted. Keeps the heading level (h1-h3), its attributes and every id or named anchor in it, so links that target them still work. Omit to keep the current heading; not allowed on the heading-less intro. The article title is not a heading: change it with update_article_translation.',
           ),
         format: z
           .enum(['html', 'markdown'])
@@ -2553,14 +2596,21 @@ export const createHelpCenterTools = (env: ToolEnv): ToolDefinition[] => {
         openWorldHint: true,
       },
       handler: async (params, { caller }) => {
-        const { article_id, locale, section_index, content, format, brand_id } = params as {
-          article_id: number;
-          locale: string;
-          section_index: number;
-          content: string;
-          format: 'html' | 'markdown';
-          brand_id?: number | string;
-        };
+        const { article_id, locale, section_index, content, heading, format, brand_id } =
+          params as {
+            article_id: number;
+            locale: string;
+            section_index: number;
+            content?: string;
+            heading?: string;
+            format: 'html' | 'markdown';
+            brand_id?: number | string;
+          };
+        if (content === undefined && heading === undefined) {
+          throw new Error(
+            'Nothing to write: pass content to replace the section body, heading to rename its heading, or both.',
+          );
+        }
         const token = await caller.getToken();
         const hcSubdomain = await resolveHcSubdomain(caller, brand_id);
         const { translation } = await helpCenterGet<{ translation: ZendeskTranslation }>(
@@ -2570,14 +2620,26 @@ export const createHelpCenterTools = (env: ToolEnv): ToolDefinition[] => {
           undefined,
         );
         const { applySectionUpdate, markdownToHtml, parseSections } = await loadArticleFormat();
-        const newSectionHtml = format === 'markdown' ? markdownToHtml(content) : content;
+        const newSectionHtml =
+          content !== undefined && format === 'markdown' ? markdownToHtml(content) : content;
         const {
           body: newBody,
           stripped,
           contentHeadings,
           introLost,
           sectionsBefore,
-        } = applySectionUpdate(translation.body, section_index, newSectionHtml);
+          renamed,
+        } = applySectionUpdate(translation.body, section_index, newSectionHtml, heading);
+        if (content === undefined && renamed?.changed === false) {
+          return {
+            content: [
+              {
+                type: 'text',
+                text: `Nothing written to article #${article_id} (${locale}): section [${section_index}] <${renamed.tag}> already reads "${renamed.to}".`,
+              },
+            ],
+          };
+        }
         const { translation: updated } = await helpCenterPut<{ translation: ZendeskTranslation }>(
           hcSubdomain,
           token,
@@ -2593,6 +2655,7 @@ export const createHelpCenterTools = (env: ToolEnv): ToolDefinition[] => {
         const text = [
           `Section [${section_index}] "${headingLabel}" updated for article #${article_id} (${locale}).`,
           `New word count: ${newWordCount}.`,
+          ...headingRenameNotes(renamed),
           ...sectionUpdateNotes({
             stripped,
             contentHeadings,

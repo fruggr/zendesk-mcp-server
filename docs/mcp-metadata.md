@@ -121,7 +121,12 @@ everything an agent could depend on:
   emitted schema shape. One deliberate exception: the ±2^53 `minimum`/`maximum`
   zod stamps on every `z.number().int()` are stripped at conversion
   (`utils/validation.ts`); they cost ~4 KB per `tools/list` and tell an agent
-  nothing, and the strict parser still rejects an unsafe integer.
+  nothing, and the strict parser still rejects an unsafe integer. A second
+  one: a `required` field may become optional when a new parameter gives the
+  agent another way to do what it was required for, and the handler refuses a
+  call with neither before any request, in an error that names both
+  (`update_article_section`'s `content`, once `heading` could rename a section
+  on its own). Every call that was valid stays valid.
 - **Adding constraints is an enrichment, not a regression.** Tightening
   `z.string().min(1)` to `z.string().min(1).base64()` only *adds* `format` and
   `pattern` to the JSON Schema output and leaves the `description` byte-for-byte
