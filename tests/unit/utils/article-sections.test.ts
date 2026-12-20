@@ -573,6 +573,15 @@ describe('renameHeading (issue #493)', () => {
     });
   });
 
+  it('reports both targets of an element carrying an id and a different name, once each', () => {
+    expect(
+      renameHeading(
+        '<h2 id="top"><a id="modern" name="legacy">Old</a><a id="x" name="x"></a></h2>',
+        'New',
+      ).anchors,
+    ).toEqual(['top', 'modern', 'legacy', 'x']);
+  });
+
   it('reports no anchor when the heading carries none', () => {
     expect(renameHeading('<h2>Billing</h2>', 'Payments').anchors).toEqual([]);
   });

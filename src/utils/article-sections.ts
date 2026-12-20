@@ -170,9 +170,9 @@ export const renameHeading = (
   if (!placed) rebuilt.push(...newText);
   heading.empty().append(rebuilt);
   const anchorElements = heading.find(ANCHOR).addBack(ANCHOR).toArray();
-  // Stryker disable next-line StringLiteral: ANCHOR selects only elements with an id or a
-  // name, so the empty fallback is unreachable and only satisfies the types.
-  const anchors = anchorElements.map((el) => $(el).attr('id') ?? $(el).attr('name') ?? '');
+  // An element may carry both an id and a name: each is a link target of its own.
+  const targets = anchorElements.flatMap((el) => [$(el).attr('id'), $(el).attr('name')]);
+  const anchors = [...new Set(targets.filter((t): t is string => t !== undefined))];
   return { html: $.html(), from, inlineMarkupLost, anchors };
 };
 
