@@ -579,7 +579,25 @@ describe('renameHeading (issue #493)', () => {
         '<h2 id="top"><a id="modern" name="legacy">Old</a><a id="x" name="x"></a></h2>',
         'New',
       ).anchors,
-    ).toEqual(['top', 'modern', 'legacy', 'x']);
+    ).toMatchInlineSnapshot(`
+      [
+        "top",
+        "modern",
+        "legacy",
+        "x",
+      ]
+    `);
+  });
+
+  it('reports no anchor for an empty id or name, which no link can target', () => {
+    expect(
+      renameHeading('<h2 id=""><a name="">Old</a><a id="" name="legacy"></a></h2>', 'New').anchors,
+    ).toMatchInlineSnapshot(`
+      [
+        "legacy",
+      ]
+    `);
+    expect(renameHeading('<h2 id="">Old</h2>', 'New').anchors).toMatchInlineSnapshot(`[]`);
   });
 
   it('reports no anchor when the heading carries none', () => {

@@ -171,8 +171,9 @@ export const renameHeading = (
   heading.empty().append(rebuilt);
   const anchorElements = heading.find(ANCHOR).addBack(ANCHOR).toArray();
   // An element may carry both an id and a name: each is a link target of its own.
+  // An empty value targets nothing, so it is no anchor to report.
   const targets = anchorElements.flatMap((el) => [$(el).attr('id'), $(el).attr('name')]);
-  const anchors = [...new Set(targets.filter((t): t is string => t !== undefined))];
+  const anchors = [...new Set(targets.filter((t): t is string => t !== undefined && t !== ''))];
   return { html: $.html(), from, inlineMarkupLost, anchors };
 };
 
