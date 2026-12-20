@@ -311,7 +311,8 @@ syncs both. Reseed `server.json` with `pnpm build:server-json` when its metadata
 changes. Details: `docs/release-automation.md`.
 
 **Merging a PR**: `main` takes PRs only through the merge queue, and the queue
-always squashes, so a direct merge call is refused (HTTP 405). Enable auto-merge
-instead: it enqueues the PR once the required checks pass, whatever merge method
-it reports. `mergeable_state: blocked` while checks run is normal, not a missing
+always squashes, so a direct merge call is refused (HTTP 405). When the
+repository owner asks you to merge, enable auto-merge: it enqueues the PR once
+the required checks pass, whatever merge method it reports. Never enable it
+unasked. `mergeable_state: blocked` while checks run is normal, not a missing
 review.
