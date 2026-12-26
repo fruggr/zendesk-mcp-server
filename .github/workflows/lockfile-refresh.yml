@@ -49,6 +49,10 @@ jobs:
       (needs.refresh.result == 'success' || needs.refresh.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Two alerts at once would both find no open issue and both open one.
+    concurrency:
+      group: lockfile-refresh-alert
+      cancel-in-progress: false
     permissions:
       issues: write
     steps:
