@@ -125,10 +125,8 @@ describe('text inside a <template>, which a page never displays', () => {
   it('is left out of the word count but kept in the section', () => {
     const [section] = parseSections('<h2>T</h2><p>one</p><template>two three</template>');
 
-    expect(section).toMatchObject({
-      wordCount: 1,
-      html: '<p>one</p><template>two three</template>',
-    });
+    expect(section?.wordCount).toBe(1);
+    expect(section?.html).toMatchInlineSnapshot(`"<p>one</p><template>two three</template>"`);
   });
 });
 
@@ -136,8 +134,10 @@ describe('replaceSectionContent', () => {
   it('keeps both link attributes of an SVG icon in a section it does not edit', () => {
     const icon = '<svg><use href="#new" xlink:href="#old"></use></svg>';
 
-    expect(replaceSectionContent(`<h2>A</h2>${icon}<h2>B</h2><p>b</p>`, 1, '<p>c</p>')).toBe(
-      `<h2>A</h2>${icon}<h2>B</h2><p>c</p>`,
+    expect(
+      replaceSectionContent(`<h2>A</h2>${icon}<h2>B</h2><p>b</p>`, 1, '<p>c</p>'),
+    ).toMatchInlineSnapshot(
+      `"<h2>A</h2><svg><use href="#new" xlink:href="#old"></use></svg><h2>B</h2><p>c</p>"`,
     );
   });
 
