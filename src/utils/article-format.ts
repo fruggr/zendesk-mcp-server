@@ -17,7 +17,7 @@ export const memoisedUntilFailure = <T>(load: () => Promise<T>): (() => Promise<
 };
 
 /**
- * The HTML <-> Markdown pipeline (cheerio, unified, remark, rehype), loaded by
+ * The HTML <-> Markdown pipeline (parse5, unified, remark, rehype), loaded by
  * the first call that converts an article rather than by every start: most
  * processes never touch an article, and it is the heaviest code in the bundle.
  * `tests/unit/module-graph.test.ts` keeps it off the static graph.

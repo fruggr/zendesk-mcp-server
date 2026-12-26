@@ -272,7 +272,7 @@ Concrete examples:
 - Minor vulnerability in `open` (bundled) → same PR and same wait → **manual review** → patch release published on merge.
 - Major vulnerability in `open` (bundled) → PR opened too, labelled `needs-review` (the dashboard gate does not apply to advisories) → **manual review**.
 - Non-vuln patch update of `open` (bundled) → joins `chore(deps): update dependencies` on Monday → auto-merge → no release on merge.
-- Minor update of `cheerio` (bundled) → same batch → auto-merge → no release.
+- Minor update of `parse5` (bundled) → same batch → auto-merge → no release.
 - Minor update of `zod` → PR `chore(deps): update dependency zod to X`, on its own, as soon as it clears the age gate → **manual review** → no release on merge.
 - Patch update of `zod` → joins the weekly batch like any other patch.
 - Minor update of `vitest` (tooling) → joins the same `chore(deps): update dependencies` batch → auto-merge → no release.

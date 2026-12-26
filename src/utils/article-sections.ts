@@ -1,7 +1,13 @@
-import * as cheerio from 'cheerio';
 import type { Element } from 'hast';
 import { toHtml } from 'hast-util-to-html';
 import type { Handle } from 'hast-util-to-mdast';
+import {
+  type DefaultTreeAdapterTypes,
+  defaultTreeAdapter,
+  parseFragment,
+  serialize,
+  serializeOuter,
+} from 'parse5';
 import rehypeParse from 'rehype-parse';
 import rehypeRaw from 'rehype-raw';
 import rehypeRemark from 'rehype-remark';
@@ -24,8 +30,6 @@ export interface Section {
 
 const HEADING_LEVELS = new Set(['h1', 'h2', 'h3']);
 
-const ANCHOR = '[id], [name]';
-
 const WHITESPACE_RUN = /\s+/;
 
 const countWords = (text: string): number => {
@@ -34,82 +38,73 @@ const countWords = (text: string): number => {
   return trimmed.split(WHITESPACE_RUN).length;
 };
 
-const textOf = (html: string): string => {
-  // Stryker disable next-line BooleanLiteral: input is HTML parseSections re-serialised from a fragment parse already.
-  const $ = cheerio.load(`<div>${html}</div>`, null, false);
-  return $('div').first().text();
-};
+type HtmlNode = DefaultTreeAdapterTypes.Node;
+type HtmlChild = DefaultTreeAdapterTypes.ChildNode;
+type HtmlElement = DefaultTreeAdapterTypes.Element;
+
+const isElement = (node: HtmlNode): node is HtmlElement => defaultTreeAdapter.isElementNode(node);
+
+// In document order, and with a stack of its own: a deeply nested body must not
+// overflow the call stack.
+function* withDescendants(root: HtmlNode): Generator<HtmlNode> {
+  const pending = [root];
+  for (let node = pending.pop(); node; node = pending.pop()) {
+    yield node;
+    if ('childNodes' in node) {
+      for (const child of node.childNodes.toReversed()) pending.push(child);
+    }
+  }
+}
+
+const textOf = (node: HtmlNode): string =>
+  [...withDescendants(node)].map((n) => (defaultTreeAdapter.isTextNode(n) ? n.value : '')).join('');
+
+const anchorTargets = (element: HtmlElement): string[] =>
+  ['id', 'name'].flatMap((name) =>
+    element.attrs.filter((attr) => attr.name === name).map((attr) => attr.value),
+  );
+
+const anchorsIn = (node: HtmlNode): HtmlElement[] =>
+  [...withDescendants(node)]
+    .filter(isElement)
+    .filter((element) => anchorTargets(element).length > 0);
+
+type SectionDraft = Omit<Section, 'index' | 'wordCount'> & { text: string };
 
 export const parseSections = (html: string): Section[] => {
   if (!html?.trim()) return [];
 
-  const $ = cheerio.load(html, null, false);
-  const children = $.root().contents().toArray();
+  const intro: SectionDraft = {
+    heading: 'intro',
+    headingTag: '',
+    headingHtml: '',
+    level: 0,
+    html: '',
+    text: '',
+  };
+  const drafts = [intro];
+  let current = intro;
 
-  const introParts: string[] = [];
-  const sections: Array<{
-    heading: string;
-    headingTag: string;
-    headingHtml: string;
-    level: number;
-    contentParts: string[];
-  }> = [];
-  let current: (typeof sections)[number] | null = null;
-
-  for (const node of children) {
-    // Stryker disable next-line StringLiteral: only feeds the heading lookup, which no marker string satisfies.
-    const tagName = node.type === 'tag' ? node.name.toLowerCase() : '';
-
-    if (HEADING_LEVELS.has(tagName)) {
-      const level = Number.parseInt(tagName.slice(1), 10);
+  for (const node of parseFragment(html).childNodes) {
+    if (isElement(node) && HEADING_LEVELS.has(node.tagName)) {
       current = {
-        heading: $(node).text().trim(),
-        headingTag: tagName,
-        headingHtml: $.html(node),
-        level,
-        contentParts: [],
+        heading: textOf(node).trim(),
+        headingTag: node.tagName,
+        headingHtml: serializeOuter(node),
+        level: Number.parseInt(node.tagName.slice(1), 10),
+        html: '',
+        text: '',
       };
-      sections.push(current);
+      drafts.push(current);
       continue;
     }
-
-    const outer = $.html(node);
-    if (current) {
-      current.contentParts.push(outer);
-    } else {
-      introParts.push(outer);
-    }
+    current.html += serializeOuter(node);
+    current.text += textOf(node);
   }
 
-  const result: Section[] = [];
-
-  if (introParts.length > 0) {
-    const introHtml = introParts.join('');
-    result.push({
-      index: 0,
-      heading: 'intro',
-      headingTag: '',
-      headingHtml: '',
-      level: 0,
-      html: introHtml,
-      wordCount: countWords(textOf(introHtml)),
-    });
-  }
-
-  for (const s of sections) {
-    const sectionHtml = s.contentParts.join('');
-    result.push({
-      index: result.length,
-      heading: s.heading,
-      headingTag: s.headingTag,
-      headingHtml: s.headingHtml,
-      level: s.level,
-      html: sectionHtml,
-      wordCount: countWords(textOf(sectionHtml)),
-    });
-  }
-
-  return result;
+  return drafts
+    .filter((draft) => draft !== intro || draft.html !== '')
+    .map(({ text, ...section }, index) => ({ ...section, index, wordCount: countWords(text) }));
 };
 
 export const replaceSectionContent = (
@@ -142,39 +137,36 @@ export const renameHeading = (
   headingHtml: string,
   text: string,
 ): { html: string; from: string; inlineMarkupLost: boolean; anchors: string[] } => {
-  const $ = cheerio.load(headingHtml, null, false);
-  const heading = $.root().children().first();
-  const from = normalizeText(heading.text());
-  const newText = $('<span>').text(text).contents().toArray();
-  const children = heading.contents().toArray();
-  const rebuilt: typeof children = [];
+  const fragment = parseFragment(headingHtml);
+  const heading = fragment.childNodes.find(isElement);
+  if (!heading) throw new Error('renameHeading expects the outer HTML of a heading');
+  const from = normalizeText(textOf(heading));
+  const newText: HtmlChild = { nodeName: '#text', value: text, parentNode: heading };
+  const rebuilt: HtmlChild[] = [];
   let placed = false;
   let inlineMarkupLost = false;
-  for (const node of children) {
-    if ($(node).text().trim() === '') {
+  for (const node of heading.childNodes) {
+    if (textOf(node).trim() === '') {
       rebuilt.push(node);
       continue;
     }
-    if (node.type === 'tag') {
+    if (isElement(node)) {
       inlineMarkupLost = true;
       // Each anchor-bearing element survives empty: its target, without the old text.
-      for (const el of $(node).find(ANCHOR).addBack(ANCHOR).toArray()) {
-        rebuilt.push(...$(el).clone().empty().toArray());
-      }
+      rebuilt.push(...anchorsIn(node).map((element) => ({ ...element, childNodes: [] })));
     }
     if (!placed) {
-      rebuilt.push(...newText);
+      rebuilt.push(newText);
       placed = true;
     }
   }
-  if (!placed) rebuilt.push(...newText);
-  heading.empty().append(rebuilt);
-  const anchorElements = heading.find(ANCHOR).addBack(ANCHOR).toArray();
+  if (!placed) rebuilt.push(newText);
+  heading.childNodes = rebuilt;
   // An element may carry both an id and a name: each is a link target of its own.
   // An empty value targets nothing, so it is no anchor to report.
-  const targets = anchorElements.flatMap((el) => [$(el).attr('id'), $(el).attr('name')]);
-  const anchors = [...new Set(targets.filter((t): t is string => t !== undefined && t !== ''))];
-  return { html: $.html(), from, inlineMarkupLost, anchors };
+  const targets = anchorsIn(heading).flatMap(anchorTargets);
+  const anchors = [...new Set(targets.filter((target) => target !== ''))];
+  return { html: serialize(fragment), from, inlineMarkupLost, anchors };
 };
 
 export interface StrippedHeading {
@@ -201,7 +193,7 @@ export const stripLeadingDuplicateHeading = (
   if (!match || !tag) return { html, stripped: null };
   // Stryker disable next-line StringLiteral: group 2 always takes part in a match, so the
   // fallback is unreachable and only satisfies noUncheckedIndexedAccess.
-  const text = normalizeText(textOf(match[2] ?? ''));
+  const text = normalizeText(textOf(parseFragment(match[2] ?? '')));
   // A same-titled heading of another level reads as a sub-heading, not an echo.
   if (tag.toLowerCase() !== target.headingTag || text !== normalizeText(target.heading)) {
     return { html, stripped: null };
