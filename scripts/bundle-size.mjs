@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CEILED = ['index', 'http', 'total'];
-const REGION = /^\/\/#region (\S+)/;
+const MODULE = /^\/\/ ((?:node_modules\/|src\/|\\0)\S+)$/;
 const PNPM_PACKAGE = /^node_modules\/\.pnpm\/[^/]+\/node_modules\/((?:@[^/]+\/)?[^/]+)/;
 
 /** A chunk's name without the content hash Rolldown appends: `http-DLa2DU80.js` is `http`. */
@@ -27,17 +27,17 @@ export const logicalChunkName = (file) => file.replace(/(-[A-Za-z0-9_-]{8})?\.js
 const packageOf = (moduleId) =>
   PNPM_PACKAGE.exec(moduleId)?.[1] ?? moduleId.replace(/^(\\0|\0)/, '').split('/')[0];
 
-/** Bytes per package in one chunk, read from the `//#region <module>` markers Rolldown emits. */
+/** Bytes per package in one chunk, read from the `// <module>` marker Rolldown writes above each module. */
 export const packageBreakdown = (source) => {
   const bytes = new Map();
   let current;
   for (const line of source.split('\n')) {
-    const region = REGION.exec(line);
-    if (region) {
-      current = packageOf(region[1]);
+    const module = MODULE.exec(line);
+    if (module) {
+      current = packageOf(module[1]);
       continue;
     }
-    if (current === undefined || line.startsWith('//#endregion')) continue;
+    if (current === undefined) continue;
     bytes.set(current, (bytes.get(current) ?? 0) + Buffer.byteLength(line) + 1);
   }
   return [...bytes]

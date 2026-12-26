@@ -11,7 +11,6 @@
 FROM dhi.io/node:24.24.0-alpine3.24-dev AS build
 WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY patches ./patches
 # The runtime has no package manager, so everything happens here. pnpm at the
 # version package.json pins; scripts stay off (`prepare` would build too early).
 RUN npm install --global "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1].split('+')[0]")" \

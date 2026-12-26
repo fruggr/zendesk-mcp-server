@@ -42,26 +42,24 @@ describe('logicalChunkName', () => {
 });
 
 describe('packageBreakdown', () => {
-  it('sums the bytes of each package between region markers, largest first', () => {
+  it('sums the bytes of each package between module markers, largest first', () => {
     const source = [
       'import x;',
-      '//#region node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core.js',
+      '// node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core.js',
       'abcd',
-      '//#endregion',
-      '//#region node_modules/.pnpm/@modelcontextprotocol+server@2.3.1/node_modules/@modelcontextprotocol/server/dist/a.mjs',
+      '// a comment of the module, not a marker',
+      '// node_modules/.pnpm/@modelcontextprotocol+server@2.3.1/node_modules/@modelcontextprotocol/server/dist/a.mjs',
       'abcdefgh',
       'ij',
-      '//#endregion',
-      '//#region src/server.ts',
+      '// src/server.ts',
       'abc',
-      '//#endregion',
-      '//#region \\0rolldown/runtime.js',
+      '// \\0rolldown/runtime.js',
       'a',
     ].join('\n');
 
     expect(packageBreakdown(source)).toEqual([
+      { name: 'zod', bytes: 46 },
       { name: '@modelcontextprotocol/server', bytes: 12 },
-      { name: 'zod', bytes: 5 },
       { name: 'src', bytes: 4 },
       { name: 'rolldown', bytes: 2 },
     ]);

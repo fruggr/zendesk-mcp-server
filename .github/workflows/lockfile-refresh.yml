@@ -1,0 +1,104 @@
+name: Lockfile refresh
+
+# Proves that `pnpm-lock.yaml` can be regenerated from scratch, as Renovate's
+# lockFileMaintenance does. When it cannot, transitive security fixes stop
+# without any PR or error: docs/release-automation.md, "Auto-merge policy".
+
+on:
+  # Not a required check, so a path filter cannot stall a PR.
+  pull_request:
+    paths:
+      - package.json
+      - pnpm-workspace.yaml
+      - patches/**
+      - .github/workflows/lockfile-refresh.yml
+  # An upstream release alone can break it. The evening before each maintenance
+  # window (Tuesday and Friday, renovate.json), off the minute GitHub queues on.
+  schedule:
+    - cron: '23 18 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    name: Regenerate the lockfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - run: rm pnpm-lock.yaml
+
+      # Under the job's own limit: a job that times out ends `cancelled`, which
+      # the alert below ignores.
+      - run: timeout 3m pnpm install --lockfile-only --ignore-scripts
+
+  alert:
+    name: Refresh alert
+    needs: refresh
+    if: >-
+      always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+      (needs.refresh.result == 'success' || needs.refresh.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Two alerts at once would both find no open issue and both open one.
+    concurrency:
+      group: lockfile-refresh-alert
+      cancel-in-progress: false
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/github-script@v9
+        env:
+          RESULT: ${{ needs.refresh.result }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const label = 'lockfile-refresh';
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            // This endpoint also lists pull requests; a labelled PR must never be closed here.
+            const { data: open } = await github.rest.issues.listForRepo({
+              owner, repo, labels: label, state: 'open', per_page: 100,
+            });
+            const issue = open.find((item) => !item.pull_request);
+
+            if (process.env.RESULT === 'success') {
+              if (!issue) return;
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: issue.number, body: `Recovered: ${runUrl}`,
+              });
+              await github.rest.issues.update({
+                owner, repo, issue_number: issue.number, state: 'closed', state_reason: 'completed',
+              });
+              return;
+            }
+            // One issue is enough: repeating it twice a week adds nothing.
+            if (issue) return;
+            try {
+              await github.rest.issues.createLabel({
+                owner, repo, name: label, color: 'b60205',
+                description: 'pnpm-lock.yaml can no longer be regenerated',
+              });
+            } catch (err) {
+              if (err.status !== 422) throw err; // 422: the label already exists
+            }
+            await github.rest.issues.create({
+              owner, repo, labels: [label],
+              title: 'The lockfile can no longer be regenerated',
+              body: [
+                `Resolving the dependencies from scratch failed: ${runUrl}`,
+                '',
+                "Renovate's lockfile maintenance does the same, so transitive security fixes",
+                'are blocked until this is fixed.',
+                'This issue closes itself on the next successful run.',
+                'Background: docs/release-automation.md, "Auto-merge policy".',
+              ].join('\n'),
+            });

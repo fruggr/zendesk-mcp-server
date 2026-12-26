@@ -236,7 +236,7 @@ instead the closure of what the suite loads:
   editing a list;
 - their transitive closure from `pnpm list --json --depth Infinity`, each package
   identified by its pnpm store directory, which pins version, resolved peers and
-  patch hash together (so editing `patches/` still re-keys), and how it is wired
+  patch hash together (so a pnpm patch re-keys too), and how it is wired
   (each package's dependencies, what each root resolves to), since a `pnpm dedupe`
   can move an edge between two versions already in the closure;
 - the exact Node runtime (`process.version`): `.nvmrc` pins only the major, and
@@ -923,7 +923,7 @@ which the flow never hands out. `tests/unit/auth/browser-oauth.test.ts` now wrap
 closed?" probe, since `server.listening` is observable where a refused connection
 over loopback is indistinguishable from a slow one.
 
-## 9. The canary, and why vitest is held at 4.x
+## 9. The canary, and the vitest 5 incompatibility behind it
 
 Recorded because [#297](https://github.com/fruggr/zendesk-mcp-server/issues/297)
 is the failure this setup was least equipped to notice: a regression **of the
@@ -974,8 +974,7 @@ on vitest 5; only the filter is broken.
 Upstream has it as
 [stryker-js#6210](https://github.com/stryker-mutator/stryker-js/issues/6210),
 with [#6214](https://github.com/stryker-mutator/stryker-js/pull/6214) proposing
-the fix — open and unmerged when this was written, which is what sets the hold
-below. Our diagnosis was reached independently and matches it;
+the fix. Our diagnosis was reached independently and matches it;
 [`stryker-vitest5-upstream-report.md`](./stryker-vitest5-upstream-report.md)
 keeps the reproduction and the evidence.
 
@@ -1033,52 +1032,20 @@ vitest 5 and with `pnpm test` green, the canary fails in 2 seconds with:
   `a - b`: expected Killed, reported Survived.
 ```
 
-which is also what makes it the acceptance test for the patch below, and for
-whatever release eventually replaces it.
+which is also what makes it the acceptance test for a runner release.
 
-### The fix, carried as a patch rather than as a rollback
+### The fix
 
-Two ways out: pin vitest back to 4.x until upstream releases, or carry
-stryker-js#6214 ourselves. **The patch was chosen**, so the repo keeps vitest 5
-and the gate works today rather than at upstream's pace.
+`@stryker-mutator/vitest-runner` 10.2.0 works with vitest 5: the canary passes on
+it unpatched. Until then the repo carried stryker-js#6214 as a pnpm patch rather
+than pinning vitest back to 4.x.
 
-`patches/@stryker-mutator__vitest-runner@10.0.0.patch`, applied through
-`patchedDependencies` in `pnpm-workspace.yaml`, is #6214 transposed onto the
-published `dist/src/` — the same four files as upstream's `src/`
-(`test-helpers`, `stryker-setup`, `vitest-helpers`, `vitest-test-runner`), with
-its shape kept so re-reading it against the PR is a diff, not an exercise:
-
-- the separator is a value (`' > '` for vitest ≥ 5, `' '` below), chosen once
-  from `vitestWrapper.version`;
-- it is `provide`d to the setup file, because `ns.currentTestId` — the key
-  coverage is recorded under — has to be built with the same separator the
-  filter regex is built from. Fixing only the filter would move the mismatch
-  rather than remove it.
-
-Three things make the patch safe to carry, and they are the reason this is not
-just a faster rollback:
-
-- **It cannot go stale silently.** The key pins the exact version
-  (`@stryker-mutator/vitest-runner@10.0.0`), so a runner bump leaves the patch
-  unapplied instead of applying it to code it was not written for — and the
-  canary is red on that PR before anyone reads it.
-- **It cannot go stale invisibly in the baseline either.** The patch's content
-  hash is part of the patched package's pnpm store directory, which identifies
-  it in the mutation baseline cache key ([section 4](#how-ci-enforces-that-without-anyone-having-to-remember)),
-  so editing the patch discards the baseline the same way a dependency bump
-  does. That is by construction, not by anyone remembering.
-- **It is verified rather than assumed.** On vitest 5 with the patch:
-  `src/utils/pagination.ts` is 43 killed / 0 escaped, the 100 % this ADR already
-  records for that file, and the four lines of `formatting.ts` in the
-  reproduction below are 3 killed / 0 escaped where unpatched vitest 5 gives
-  0 / 3.
-
-**Drop the patch** once a `@stryker-mutator/vitest-runner` release carries
-#6214: delete the file and the `patchedDependencies` entry, then let
-`pnpm test:mutation:canary` — not the release notes — say whether the release
-really fixed it. That is two seconds, and the thing it checks is exactly the
-thing such a release claims to fix. `renovate.json` keeps runner updates off
-automerge so that decision reaches a person.
+A runner release is judged by `pnpm test:mutation:canary`, not by its release
+notes: two seconds, and it checks exactly what broke. If a patch is ever needed
+again, pin the patched package to an exact version in `package.json`: a caret
+range beside a version-keyed patch breaks lockfile maintenance as soon as the
+next version ships
+([`release-automation.md`](../release-automation.md#auto-merge-policy)).
 
 ## Appendix — reproducing
 

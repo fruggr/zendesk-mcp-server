@@ -147,12 +147,6 @@
       "description": "Hold @tsconfig/node* updates and replacements until #28 (Node 24 runtime migration) lands. Replacement PRs (e.g. #19) bypass dependencyDashboardApproval, so we silence the whole family here. Remove this rule when #28 is merged.",
       "matchPackageNames": ["@tsconfig/node20", "@tsconfig/node22", "@tsconfig/node24"],
       "enabled": false
-    },
-    {
-      "description": "@stryker-mutator/vitest-runner carries a local pnpm patch: stryker-js#6214, the fix for the vitest 5 incompatibility diagnosed in #297 (vitest 5 tests testNamePattern against the new fullTestName, whose parts are joined with ' > ', while the runner builds its regex from names joined with a single space - so every mutant scoped to a test filter runs zero tests and is reported Survived, silently). patchedDependencies pins the exact version, so a runner bump leaves the patch unapplied rather than applying it to code it was not written for. Keeping these off automerge is what puts that in front of a person: on a release that carries #6214 the patch should be deleted, not carried further. The safety net is not this rule - 'pnpm test:mutation:canary' runs on every PR and goes red if the patch stops working - this rule only makes sure someone decides.",
-      "matchPackageNames": ["@stryker-mutator/vitest-runner", "@stryker-mutator/core"],
-      "automerge": false,
-      "addLabels": ["needs-review"]
     }
   ]
 }
