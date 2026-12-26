@@ -339,8 +339,7 @@ const asNodeRequest = (req: IncomingMessage): NodeIncomingMessageLike =>
 export const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 type BodyResult =
-  | { ok: true; value: unknown }
-  | { ok: false; status: number; rpcCode: number; message: string };
+  { ok: true; value: unknown } | { ok: false; status: number; rpcCode: number; message: string };
 
 // Read and parse the request body. The SDK transport could parse the stream
 // itself, but it neither caps the body size nor maps parse failures to the
