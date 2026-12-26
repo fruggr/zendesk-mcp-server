@@ -116,9 +116,9 @@ jobs:
           # in its message (asserted by tests/unit/releaserc-skip-ci.test.ts,
           # since nothing else would catch its removal). That marker only
           # suppresses `push` and `pull_request`, so it is no help against the
-          # `pull_request_target` and `workflow_dispatch` triggers elsewhere in
-          # this repo — neither of which a push can raise. Nothing listens on
-          # `release` either, so publishing one starts nothing.
+          # `workflow_dispatch` triggers elsewhere in this repo, which a push
+          # cannot raise. Nothing listens on `release` either, so publishing one
+          # starts nothing.
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           # Auth to npm is via NPM Trusted Publishing (OIDC), configured on
           # npmjs.com against this workflow file. The `id-token: write`

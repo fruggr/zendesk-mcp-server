@@ -2,12 +2,12 @@ name: Duplicate issue guard
 
 # Flags a PR whose linked issue is already closed as completed — the signature of
 # work done twice in parallel (see the "Claim before you build" rule in AGENTS.md).
-# It only warns; it never blocks a merge. `pull_request_target` runs with the base
-# repo's token so it can comment on PRs from forks; no PR head code is checked out
-# or executed here, so this stays safe.
+# It only warns; it never blocks a merge. Not `pull_request_target`: GitHub blocks
+# it on public repositories, since it hands a write token to PRs from forks. On a
+# fork PR the token is therefore read-only, and the label and comment are skipped.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened]
 
 permissions:
