@@ -621,15 +621,17 @@ describe('help center tools', () => {
     let seen: URL[] = [];
     const seenPaths = () => seen.map((url) => url.pathname.split('/help_center')[1]);
 
+    const recordUrl = ({ request }: { request: Request }): void => {
+      seen.push(new URL(request.url));
+    };
+
     beforeEach(() => {
       seen = [];
-      mswServer.events.on('request:start', ({ request }) => {
-        seen.push(new URL(request.url));
-      });
+      mswServer.events.on('request:start', recordUrl);
     });
 
     afterEach(() => {
-      mswServer.events.removeAllListeners();
+      mswServer.events.removeListener('request:start', recordUrl);
       vi.useRealTimers();
     });
 

@@ -974,6 +974,39 @@ export const registerCoreScenarios = (harness: IntegrationHarness): void => {
         expect(filteredText).not.toContain('scanner');
       });
 
+      it('sorts articles by title without a locale, in "all" mode and through a proxy (#508)', async () => {
+        const seen: string[] = [];
+        mswServer.use(
+          http.get(
+            'https://testsubdomain.zendesk.com/api/v2/help_center/en-us/articles',
+            ({ request }) => {
+              seen.push(new URL(request.url).search);
+              return HttpResponse.json({
+                articles: [{ ...MOCK_PROMOTED_ARTICLE, title: 'Default locale article' }],
+              });
+            },
+          ),
+        );
+        connected = await harness.connect(makeConfig({ mode: 'all' }));
+        const direct = await connected.client.callTool({
+          name: 'list_articles',
+          arguments: { sort_by: 'title' },
+        });
+        await connected.close();
+        connected = await harness.connect(makeConfig({ mode: 'namespace' }));
+        const proxied = await connected.client.callTool({
+          name: 'zendesk_help_center',
+          arguments: { operation: 'list_articles', params: { sort_by: 'title' } },
+        });
+        for (const result of [direct, proxied]) {
+          expect(result.isError).toBeFalsy();
+          expect(textOf(result)).toContain('Default locale article');
+        }
+        // The schema defaults apply on both routes.
+        const query = '?page%5Bsize%5D=100&sort_by=title&sort_order=asc';
+        expect(seen).toEqual([query, query]);
+      });
+
       it('compares translations, surfacing the outdated flag and section status over the wire (#135)', async () => {
         connected = await harness.connect(makeConfig({ mode: 'all' }));
         const result = await connected.client.callTool({
