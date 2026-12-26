@@ -9,7 +9,7 @@ import { logicalChunkName, packageBreakdown } from '../../scripts/bundle-size.mj
 it.each([
   ['index', ['src', 'zod']],
   ['http', ['src', 'oidc-provider']],
-  ['article-sections', ['cheerio', 'parse5']],
+  ['article-sections', ['parse5', 'unified']],
 ])('names the packages of the built %s chunk', (chunk, expected) => {
   const dist = resolve('dist');
   const file = readdirSync(dist).find(

@@ -109,7 +109,38 @@ describe('parseSections', () => {
   });
 });
 
+describe('parseSections, reading the parse tree directly', () => {
+  it('reads a body nested deeper than the call stack', () => {
+    const [section] = parseSections(`<h2>T</h2>${'<div>'.repeat(12_000)}deep`);
+
+    expect(section?.wordCount).toBe(1);
+  });
+
+  it('counts the words on both sides of a <pre> that opens with a blank line', () => {
+    expect(parseSections('<p>one</p><pre>\n\ntwo</pre>')[0]?.wordCount).toBe(2);
+  });
+});
+
+describe('text inside a <template>, which a page never displays', () => {
+  it('is left out of the word count but kept in the section', () => {
+    const [section] = parseSections('<h2>T</h2><p>one</p><template>two three</template>');
+
+    expect(section).toMatchObject({
+      wordCount: 1,
+      html: '<p>one</p><template>two three</template>',
+    });
+  });
+});
+
 describe('replaceSectionContent', () => {
+  it('keeps both link attributes of an SVG icon in a section it does not edit', () => {
+    const icon = '<svg><use href="#new" xlink:href="#old"></use></svg>';
+
+    expect(replaceSectionContent(`<h2>A</h2>${icon}<h2>B</h2><p>b</p>`, 1, '<p>c</p>')).toBe(
+      `<h2>A</h2>${icon}<h2>B</h2><p>c</p>`,
+    );
+  });
+
   it('replaces the content of the intro section', () => {
     const html = '<p>Old intro</p><h2>A</h2><p>1</p>';
     const result = replaceSectionContent(html, 0, '<p>New intro</p>');
@@ -494,6 +525,12 @@ describe('applySectionUpdate (issue #328)', () => {
 });
 
 describe('renameHeading (issue #493)', () => {
+  it('refuses input that holds no element to rename', () => {
+    expect(() => renameHeading('just text', 'New')).toThrow(
+      'renameHeading expects the outer HTML of a heading',
+    );
+  });
+
   it('replaces the text and keeps the tag and every attribute', () => {
     expect(renameHeading('<h2 id="adresse" class="x">Old title</h2>', 'New title')).toEqual({
       html: '<h2 id="adresse" class="x">New title</h2>',

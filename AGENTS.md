@@ -56,7 +56,7 @@ channel.
 (the package declares none): never statically import the HTTP stack, or a
 package only stdio needs (such as `open`), from a module both transports load —
 `tests/unit/module-graph.test.ts` pins it. Same for the article HTML <-> Markdown
-pipeline (`utils/article-sections.ts`, cheerio, unified): only Help Center
+pipeline (`utils/article-sections.ts`, parse5, unified): only Help Center
 article handlers need it, so they load it through `utils/article-format.ts` on
 first use.
 
