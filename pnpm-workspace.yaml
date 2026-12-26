@@ -21,6 +21,7 @@ overrides:
   # the advisory stays open indefinitely. express already resolves 6.15.3 in this
   # tree, so the override also deduplicates qs to a single version.
   qs: ^6.15.3
-
-patchedDependencies:
-  '@stryker-mutator/vitest-runner@10.0.0': patches/@stryker-mutator__vitest-runner@10.0.0.patch
+  # cheerio 1.2.0 (latest) still asks for parse5 ^7.3.0, which has no fix for
+  # GHSA-wp8c-jm64-5g84, while the hast-util-* packages resolve 8.x: without this
+  # the article chunk ships both. Drop it once cheerio depends on parse5 8.
+  parse5: ^8.1.1

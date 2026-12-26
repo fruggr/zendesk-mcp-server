@@ -1,8 +1,8 @@
 # StrykerJS + vitest 5: the diagnosis, and where it stands upstream
 
 > **Build documentation, not user documentation.** This is the diagnosis behind
-> the vitest hold recorded in
-> [`mutation-testing.md` section 9](./mutation-testing.md#9-the-canary-and-why-vitest-is-held-at-4x).
+> the canary recorded in
+> [`mutation-testing.md` section 9](./mutation-testing.md#9-the-canary-and-the-vitest-5-incompatibility-behind-it).
 > Nothing here affects how the MCP server behaves for a client.
 
 **Upstream already has it.**
@@ -10,16 +10,13 @@
 (opened 2026-09-04) names the same cause, and
 [stryker-js#6214](https://github.com/stryker-mutator/stryker-js/pull/6214)
 proposes the fix — parametrise the separator in `collectTestName` /
-`toRawTestId` and pick `' > '` for vitest 5+. **Open, unmerged** when this was
-written. No new issue was filed, because a duplicate report helps nobody; what
-this repo does instead is carry #6214 as a pnpm patch
-(`patches/@stryker-mutator__vitest-runner@10.0.0.patch`) until a release ships
-it, which keeps vitest 5 *and* a working gate.
+`toRawTestId` and pick `' > '` for vitest 5+. No new issue was
+filed, because a duplicate report helps nobody. `@stryker-mutator/vitest-runner`
+10.2.0 works with vitest 5 without the patch this repo carried until then.
 
 This file is kept anyway, and not as a courtesy to itself: it is the evidence
 that our reading of the failure is our own rather than a repeat of the upstream
-issue's, and it is what the next person needs when they judge whether a runner
-release makes the patch droppable. Everything below was measured on this
+issue's, and it is what the next person needs if a runner release breaks this again. Everything below was measured on this
 repository — reproduce it with the commands in the last section. Upstream's own
 evidence is larger in scale and identical in shape (a project score of
 47.36 → 2.96, with 1398 of 1651 survivors carrying `testsCompleted: 0` against a
@@ -178,5 +175,5 @@ pnpm test:mutation --mutate 'src/utils/formatting.ts:165-168'
 pnpm test:mutation:canary   # two-line fixture, ~3 s; fails on unpatched vitest 5
 ```
 
-To see the failure again once the patch is in place, remove the
-`patchedDependencies` entry in `pnpm-workspace.yaml` and re-install.
+To see the failure again, install `@stryker-mutator/vitest-runner@10.0.0` and
+`@stryker-mutator/core@10.0.0` with vitest 5.

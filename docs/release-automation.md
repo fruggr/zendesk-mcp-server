@@ -150,7 +150,7 @@ version depending on `conventional-changelog-writer@^9`. The canary assertions i
 in either direction.
 
 Until then the entry stays where it is. Renovate does track it — it reads
-`pnpm-workspace.yaml` and lists the three overrides on the Dependency Dashboard —
+`pnpm-workspace.yaml` and lists the overrides on the Dependency Dashboard —
 but a writer release inside `^9.2.0` produces no PR (see the overrides row in the
 auto-merge policy below); the resolved version moves with `lockFileMaintenance`
 instead, and the canary gates that merge like any other.
@@ -178,7 +178,7 @@ their own PR.
 
 \*\* A major carrying an advisory does **not** wait on the dashboard: the `vulnerabilityAlerts` defaults force `dependencyDashboardApproval: false`, which beats the `matchUpdateTypes: ["major"]` rule. The PR is opened, labelled `needs-review`, and merged by hand.
 
-\*\*\* Both columns read that way for the same reason: the three overrides are caret ranges. Pin one to an exact version and it behaves like any other dependency. See **The overrides** below.
+\*\*\* Both columns read that way for the same reason: the overrides are caret ranges. Pin one to an exact version and it behaves like any other dependency. See **The overrides** below.
 
 \*\*\*\* The `@modelcontextprotocol/*` packages travel as one `mcp sdk` group, never split: they release in lockstep over one shared `@modelcontextprotocol/core`, and a split bump would leave two copies of it in the lockfile.
 
@@ -221,6 +221,15 @@ of them. What is left is the caret range, which is not a version, so the entry i
 That is the same remediation path `renovate.json` already describes under
 `vulnerabilityAlerts` — `lockFileMaintenance`, or raising the floor by hand. Pin an override
 to an exact version and both paths come back, the ordinary one and the security one.
+
+**The lockfile must stay regenerable.** `lockFileMaintenance` deletes `pnpm-lock.yaml` and
+resolves from scratch, so anything that makes that resolution fail stops every transitive fix, and
+nothing shows it: Renovate opened no PR and reported no error on the dashboard. It happened from
+late October to December 2026: a `patchedDependencies` entry pinned to one version sat beside a
+caret range in `package.json`, and the next release of that package turned a fresh resolution into
+`ERR_PNPM_UNUSED_PATCH`. Give a patched package an exact version in `package.json`. The
+**Lockfile refresh** workflow runs the same resolution before each maintenance window, and on PRs
+that touch its inputs, and opens an issue when the scheduled run fails.
 
 **Security updates are never batched.** `vulnerabilityAlerts` pins `groupName` to `null` on
 purpose: a security update swept into a batch would inherit its `chore(deps)` title and stop

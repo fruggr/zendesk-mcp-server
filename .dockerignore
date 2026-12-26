@@ -3,7 +3,6 @@
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
-!patches/
 !scripts/bundle-manifest.mjs
 !src/
 !tsconfig.json
