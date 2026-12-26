@@ -1,7 +1,11 @@
 import { HttpResponse, http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { CHARACTER_LIMIT, MAX_BASE64_INPUT_CHARS } from '../../../src/constants';
+import {
+  CHARACTER_LIMIT,
+  DEFAULT_LOCALE_TTL_MS,
+  MAX_BASE64_INPUT_CHARS,
+} from '../../../src/constants';
 import type { ToolContext } from '../../../src/tools/definitions';
 import { createHelpCenterTools } from '../../../src/tools/help-center';
 import {
@@ -10,6 +14,7 @@ import {
   MOCK_BRAND_SECOND,
   MOCK_CATEGORY,
   MOCK_CATEGORY_TRANSLATION,
+  MOCK_LOCALES,
   MOCK_SECTION,
   MOCK_SECTION_TRANSLATION,
   MOCK_TRANSLATION,
@@ -608,6 +613,114 @@ describe('help center tools', () => {
         sort_order: 'desc',
       });
       expect(firstText(result)).toContain('How to test');
+    });
+  });
+
+  // Zendesk only sorts by title on a path that names a locale (#508).
+  describe('list_articles sorted by title', () => {
+    let seen: URL[] = [];
+    const seenPaths = () => seen.map((url) => url.pathname.split('/help_center')[1]);
+
+    beforeEach(() => {
+      seen = [];
+      mswServer.events.on('request:start', ({ request }) => {
+        seen.push(new URL(request.url));
+      });
+    });
+
+    afterEach(() => {
+      mswServer.events.removeAllListeners();
+      vi.useRealTimers();
+    });
+
+    it('lists the default locale when none is given', async () => {
+      const result = await findTool('list_articles').handler({
+        page_size: 25,
+        cursor: 'abc',
+        sort_by: 'title',
+        sort_order: 'desc',
+      });
+      expect(firstText(result)).toContain('How to test');
+      expect(seenPaths()).toEqual(['/locales', '/en-us/articles']);
+      expect(Object.fromEntries(seen[1]?.searchParams ?? [])).toEqual({
+        'page[size]': '25',
+        'page[after]': 'abc',
+        sort_by: 'title',
+        sort_order: 'desc',
+      });
+    });
+
+    it('keeps the section filter', async () => {
+      await findTool('list_articles').handler({ section_id: 600, sort_by: 'title' });
+      expect(seenPaths()).toEqual(['/locales', '/en-us/sections/600/articles']);
+    });
+
+    it('uses the given locale without looking up the default one', async () => {
+      await findTool('list_articles').handler({ locale: 'fr', sort_by: 'title' });
+      expect(seenPaths()).toEqual(['/fr/articles']);
+    });
+
+    it('looks up no locale for another sort', async () => {
+      await findTool('list_articles').handler({ sort_by: 'updated_at' });
+      expect(seenPaths()).toEqual(['/articles']);
+    });
+
+    it('reuses the default locale until it expires', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const tool = findTool('list_articles');
+      await tool.handler({ sort_by: 'title' });
+      vi.advanceTimersByTime(DEFAULT_LOCALE_TTL_MS - 1);
+      await tool.handler({ sort_by: 'title' });
+      expect(seenPaths()).toEqual(['/locales', '/en-us/articles', '/en-us/articles']);
+
+      mswServer.use(
+        http.get(`${HC_BASE}/locales`, () =>
+          HttpResponse.json({ ...MOCK_LOCALES, default_locale: 'fr' }),
+        ),
+      );
+      vi.advanceTimersByTime(1);
+      await tool.handler({ sort_by: 'title' });
+      expect(seenPaths().slice(3)).toEqual(['/locales', '/fr/articles']);
+    });
+
+    it('does not remember a failed lookup', async () => {
+      mswServer.use(
+        http.get(`${HC_BASE}/locales`, () => new HttpResponse(null, { status: 403 }), {
+          once: true,
+        }),
+      );
+      const tool = findTool('list_articles');
+      await expect(tool.handler({ sort_by: 'title' })).rejects.toMatchObject({ status: 403 });
+      expect(firstText(await tool.handler({ sort_by: 'title' }))).toContain('How to test');
+    });
+
+    it("uses each brand's own default locale", async () => {
+      const brandBase = (id: number) => `https://brand${id}.zendesk.com/api/v2/help_center`;
+      mswServer.use(
+        ...[
+          { id: 424242, locale: 'fr' },
+          { id: 777777, locale: 'de' },
+        ].flatMap(({ id, locale }) => [
+          http.get(`${brandBase(id)}/locales`, () =>
+            HttpResponse.json({ locales: [locale], default_locale: locale }),
+          ),
+          http.get(`${brandBase(id)}/${locale}/articles`, () =>
+            HttpResponse.json({ articles: [MOCK_ARTICLE] }),
+          ),
+        ]),
+      );
+      const tool = helpCenterTools({ ...ctx, brandIds: ['424242', '777777'] }).find(
+        (t) => t.name === 'list_articles',
+      );
+      if (!tool) throw new Error('list_articles not found');
+      await tool.handler({ brand_id: 424242, sort_by: 'title' });
+      await tool.handler({ brand_id: 777777, sort_by: 'title' });
+      expect(seen.map((url) => `${url.host}${url.pathname.split('/help_center')[1]}`)).toEqual([
+        'brand424242.zendesk.com/locales',
+        'brand424242.zendesk.com/fr/articles',
+        'brand777777.zendesk.com/locales',
+        'brand777777.zendesk.com/de/articles',
+      ]);
     });
   });
 

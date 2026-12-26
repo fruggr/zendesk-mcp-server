@@ -13,6 +13,7 @@ import {
 import {
   ARTICLE_RESOURCES_SCAN_MAX_PAGES,
   CONTENT_TAGS_MAX_PAGE_SIZE,
+  DEFAULT_LOCALE_TTL_MS,
   DEFAULT_PAGE_SIZE,
   LARGE_ARTICLE_BODY_CHARS,
   MAX_BASE64_INPUT_CHARS,
@@ -793,6 +794,22 @@ export const createHelpCenterTools = (env: ToolEnv): ToolDefinition[] => {
     return brandSub ?? subdomain;
   };
 
+  // Shared by every user of the process: it holds a Help Center setting, never
+  // anything read on a user's behalf. Filled on first need because no token
+  // exists at startup.
+  const defaultLocales = new Map<string, { at: number; locale: string }>();
+  const resolveDefaultLocale = async (hcSubdomain: string, token: string): Promise<string> => {
+    const cached = defaultLocales.get(hcSubdomain);
+    if (cached && Date.now() - cached.at < DEFAULT_LOCALE_TTL_MS) return cached.locale;
+    const { default_locale: locale } = await helpCenterGet<ZendeskLocalesResponse>(
+      hcSubdomain,
+      token,
+      '/locales',
+    );
+    defaultLocales.set(hcSubdomain, { at: Date.now(), locale });
+    return locale;
+  };
+
   // A section's articles in the EFFECTIVE display order an end user sees (no
   // sort_by), paginated to completion so reorder and its verification see all.
   //
@@ -1214,10 +1231,14 @@ export const createHelpCenterTools = (env: ToolEnv): ToolDefinition[] => {
         };
         const token = await caller.getToken();
         const hcSubdomain = await resolveHcSubdomain(caller, brand_id);
+        // Zendesk answers 400 to a title sort on a path that names no locale.
+        const listLocale =
+          locale ??
+          (sort_by === 'title' ? await resolveDefaultLocale(hcSubdomain, token) : undefined);
         const response = await helpCenterGet<ZendeskListResponse<ZendeskArticle>>(
           hcSubdomain,
           token,
-          articleListPath(section_id, locale),
+          articleListPath(section_id, listLocale),
           { ...buildCursorParams(page_size, cursor), sort_by, sort_order },
         );
         const articles = response.articles ?? [];

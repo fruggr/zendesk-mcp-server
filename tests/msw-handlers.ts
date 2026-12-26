@@ -1010,6 +1010,25 @@ export const manyContentTagsHandler = http.get(`${BASE}/guide/content_tags`, () 
   }),
 );
 
+// Zendesk refuses a title sort on a path that names no locale (#508).
+const listArticlesWithoutLocale = ({ request }: { request: Request }) =>
+  new URL(request.url).searchParams.get('sort_by') === 'title'
+    ? HttpResponse.json(
+        {
+          error: {
+            title: 'Invalid attribute',
+            message:
+              'You passed an invalid value for the sort_by attribute. The endpoint must specify a locale in order to sort by title, recent user activity, or edited_at',
+          },
+        },
+        { status: 400 },
+      )
+    : HttpResponse.json({
+        articles: [MOCK_ARTICLE],
+        meta: { has_more: false, after_cursor: '' },
+        count: 1,
+      });
+
 export const handlers = [
   // Brands (Support API): the discovery source for --brand-ids. Shaped per the
   // Zendesk Brands API reference.
@@ -1378,13 +1397,7 @@ export const handlers = [
       },
     });
   }),
-  http.get(`${HC_BASE}/articles`, () =>
-    HttpResponse.json({
-      articles: [MOCK_ARTICLE],
-      meta: { has_more: false, after_cursor: '' },
-      count: 1,
-    }),
-  ),
+  http.get(`${HC_BASE}/articles`, listArticlesWithoutLocale),
   http.get(`${HC_BASE}/:locale/articles`, () =>
     HttpResponse.json({
       articles: [MOCK_ARTICLE],
@@ -1392,13 +1405,7 @@ export const handlers = [
       count: 1,
     }),
   ),
-  http.get(`${HC_BASE}/sections/:sid/articles`, () =>
-    HttpResponse.json({
-      articles: [MOCK_ARTICLE],
-      meta: { has_more: false, after_cursor: '' },
-      count: 1,
-    }),
-  ),
+  http.get(`${HC_BASE}/sections/:sid/articles`, listArticlesWithoutLocale),
   http.get(`${HC_BASE}/:locale/sections/:sid/articles`, () =>
     HttpResponse.json({
       articles: [MOCK_ARTICLE],
