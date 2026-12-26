@@ -1,3 +1,37 @@
+## [3.16.1](https://github.com/fruggr/zendesk-mcp-server/compare/v3.16.0...v3.16.1) (2026-12-26)
+
+<details>
+<summary>🔧 Internal changes (chore, ci, build, refactor, tests, docs…)</summary>
+
+### Documentation
+
+* **agents:** say how a PR reaches main through the merge queue ([#502](https://github.com/fruggr/zendesk-mcp-server/issues/502)) ([789920d](https://github.com/fruggr/zendesk-mcp-server/commit/789920dca0fb6321cd2be9b9b1af85101728b580)), references [#499](https://github.com/fruggr/zendesk-mcp-server/issues/499)
+
+### Chores
+
+* **deps:** update dependency @biomejs/biome to v2.6.12 ([#504](https://github.com/fruggr/zendesk-mcp-server/issues/504)) ([1fecc5d](https://github.com/fruggr/zendesk-mcp-server/commit/1fecc5da51f235c075e471377fcdad48e2bdaf85))
+* **deps:** update mcp sdk ([#494](https://github.com/fruggr/zendesk-mcp-server/issues/494)) ([a54f3d3](https://github.com/fruggr/zendesk-mcp-server/commit/a54f3d3339007aef125b42e6c01914df420e1ce9))
+* **deps:** update pnpm to v12.30.1 ([#503](https://github.com/fruggr/zendesk-mcp-server/issues/503)) ([fe3926f](https://github.com/fruggr/zendesk-mcp-server/commit/fe3926fed763f38760cea9ab2124bfd72514de04))
+
+### Build System
+
+* **deps:** unblock lockfile maintenance and drop the Stryker patch ([#505](https://github.com/fruggr/zendesk-mcp-server/issues/505)) ([7446da6](https://github.com/fruggr/zendesk-mcp-server/commit/7446da63ab8d2d17533e769c09cb119c53258630)), references [/#region](https://github.com/issues/region)
+* **typecheck:** drop the PRoot shim and run tsc directly on TypeScript 7.1.2 ([#500](https://github.com/fruggr/zendesk-mcp-server/issues/500)) ([9cfe49b](https://github.com/fruggr/zendesk-mcp-server/commit/9cfe49b2c819e7e1529b710887a44b21d6ef2725)), references [microsoft/typescript-go#4718](https://github.com/microsoft/typescript-go/issues/4718) [stryker-js#6110](https://github.com/stryker-js/issues/6110)
+</details>
+
+### Security
+
+* **@hono/node-server:** @hono/node-server: `serveStatic` decodes the request path a second time, leading to bypass of middleware on static paths ([GHSA-rmxm-3fg6-px4f](https://github.com/advisories/GHSA-rmxm-3fg6-px4f), moderate)
+* **@hono/node-server:** @hono/node-server: Backslash in the request path is parsed as a path separator, bypassing path-based access control at a reverse proxy ([GHSA-jpvv-r467-5p4w](https://github.com/advisories/GHSA-jpvv-r467-5p4w), moderate)
+* **hono:** Hono: `mount()` and `app.mount()` can forward a path that bypasses middleware scoped inside the mount prefix ([GHSA-4m76-xfj5-7975](https://github.com/advisories/GHSA-4m76-xfj5-7975), moderate)
+* **hono:** Hono: RegExpRouter skips wildcard middleware for some route sets and for paths with an encoded line terminator ([GHSA-h7mg-cq63-vhpq](https://github.com/advisories/GHSA-h7mg-cq63-vhpq), moderate)
+* **hono:** Hono: `csrf()` does not check requests sent by hyperlink auditing (`text/ping`) ([GHSA-46wx-v44x-9hh2](https://github.com/advisories/GHSA-46wx-v44x-9hh2), moderate)
+* **hono:** Hono: `validator('form')` skips validation for `multipart/form-data` requests with extra parameters ([GHSA-4h7h-rv7c-7m2v](https://github.com/advisories/GHSA-4h7h-rv7c-7m2v), moderate)
+* **hono:** Hono: `css` helper does not escape a closing tag split between the template and an interpolated value, allowing HTML injection ([GHSA-3gg2-335m-rxc6](https://github.com/advisories/GHSA-3gg2-335m-rxc6), low)
+* **parse5:** parse5: denial of service through incorrect low-surrogate pairing ([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84), high)
+* **koa:** Koa: Host header validation bypass can poison generated URLs ([GHSA-hmmp-q352-cg4j](https://github.com/advisories/GHSA-hmmp-q352-cg4j), low)
+* **hono:** Hono: AWS Lambda adapters put the `Host` header into the request URL without a check, leading to path confusion behind an Application Load Balancer ([GHSA-fchq-xxfc-3c5m](https://github.com/advisories/GHSA-fchq-xxfc-3c5m), low)
+
 ## [3.16.0](https://github.com/fruggr/zendesk-mcp-server/compare/v3.15.0...v3.16.0) (2026-12-20)
 
 ### Features
