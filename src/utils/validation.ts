@@ -67,8 +67,7 @@ const unknownKeysMessage = (
     .join(' ');
 
 type StrictResult =
-  | { success: true; data: Record<string, unknown> }
-  | { success: false; message: string };
+  { success: true; data: Record<string, unknown> } | { success: false; message: string };
 
 /**
  * Build a strict validator for a tool's input schema, computing the strict
