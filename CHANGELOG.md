@@ -1,3 +1,9 @@
+## [3.16.2](https://github.com/fruggr/zendesk-mcp-server/compare/v3.16.1...v3.16.2) (2026-12-26)
+
+### Bug Fixes
+
+* **security:** remove nine known vulnerabilities from the published package ([#507](https://github.com/fruggr/zendesk-mcp-server/issues/507)) ([2fdbde9](https://github.com/fruggr/zendesk-mcp-server/commit/2fdbde9d0bc50db91a4ced2dbee516f02e256e1a)), closes [#506](https://github.com/fruggr/zendesk-mcp-server/issues/506)
+
 ## [3.16.1](https://github.com/fruggr/zendesk-mcp-server/compare/v3.16.0...v3.16.1) (2026-12-26)
 
 <details>
