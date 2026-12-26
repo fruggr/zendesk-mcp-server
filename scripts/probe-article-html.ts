@@ -4,7 +4,7 @@
  * older checkout of it (#506), on every real Help Center article body.
  *
  * An update rewrites the whole article, so any difference here would alter
- * sections nobody edited. Every article is read in every translation, then
+ * sections nobody edited. Every article is read in every locale, then
  * split, updated section by section, renamed and converted to Markdown by both
  * versions, in memory.
  *
@@ -28,7 +28,6 @@ interface Body {
 
 const REPLACEMENT = '<p>replacement &amp; <b>x</b></p>';
 const NEW_HEADING = 'New & <title>';
-const PARALLEL_READS = 4;
 
 const fail = (message: string): never => {
   console.error(message);
@@ -43,37 +42,34 @@ const outcome = (run: () => unknown): string => {
   }
 };
 
+// The listings already carry each body in the locale listed: one request per 100
+// articles, where one per article runs into the tenant's rate limit.
 const readBodies = async (get: <T>(path: string) => Promise<T>): Promise<Body[]> => {
   const { locales } = await get<{ locales: string[] }>('/help_center/locales');
-  const ids = new Set<number>();
+  const bodies: Body[] = [];
   for (const locale of locales) {
     let read = 0;
+    let empty = 0;
     for (let page = 1; ; page++) {
       const list = await get<{
         count: number;
         next_page: string | null;
-        articles: { id: number }[];
+        articles: { id: number; locale: string; body?: string | null }[];
       }>(`/help_center/${locale}/articles?per_page=100&page=${page}`);
-      for (const { id } of list.articles) ids.add(id);
-      read += list.articles.length;
+      for (const { id, locale: bodyLocale, body } of list.articles) {
+        if (body === undefined) fail(`Article ${id}: the listing carries no body field.`);
+        read++;
+        if (body) bodies.push({ id, locale: bodyLocale, html: body });
+        else empty++;
+      }
       if (!list.next_page) {
-        console.log(`${locale}: ${read} articles read, ${list.count} announced`);
+        console.log(`${locale}: ${read} articles read, ${list.count} announced, ${empty} empty`);
         break;
       }
     }
   }
-  const pending = [...ids];
-  const bodies: Body[] = [];
-  const worker = async (): Promise<void> => {
-    for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
-      const { translations } = await get<{
-        translations: { locale: string; body: string | null }[];
-      }>(`/help_center/articles/${id}/translations?per_page=100`);
-      for (const { locale, body } of translations) bodies.push({ id, locale, html: body ?? '' });
-    }
-  };
-  await Promise.all(Array.from({ length: PARALLEL_READS }, worker));
-  console.log(`${ids.size} distinct articles, ${bodies.length} bodies`);
+  const articles = new Set(bodies.map(({ id }) => id)).size;
+  console.log(`${bodies.length} bodies to compare, from ${articles} distinct articles`);
   return bodies;
 };
 
