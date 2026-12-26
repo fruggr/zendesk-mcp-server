@@ -35,6 +35,19 @@ as a draft early. Link the issue in the PR **description** with a closing keywor
 auto-closes on squash-merge to `main`. Need a follow-up on already-shipped work?
 Open a *new* issue for the delta. Fuller checklist in `CONTRIBUTING.md`.
 
+**PR title**: `type(scope): <outcome>`. It becomes the commit on `main` and a
+release-note line, read by someone who never saw the diff. Say what they gain or
+what stops going wrong; how it was done (library swapped, code moved, cache added)
+goes in the description.
+
+- No: `fix(help-center): replace cheerio with parse5 in the article section code`
+- Yes: `fix(security): remove nine known vulnerabilities from the published package`
+
+Ask "so what?" of your title: if the answer says more, it is the title. Several
+effects: name the one that matters most to users. No effect for them: pick a type
+that does not release (`docs`, `test`, `ci`, `build`, `refactor`) and name what
+maintainers gain. Never claim more than the PR proves.
+
 **Branch name**: `<issue>-<kebab-slug>`, the issue number first and no type
 prefix (`278-ticket-followers-ccs`, not `feat/278-...`). No issue number only
 when there is genuinely no issue, which the claim rule above makes rare. Keep the
@@ -56,7 +69,7 @@ channel.
 (the package declares none): never statically import the HTTP stack, or a
 package only stdio needs (such as `open`), from a module both transports load —
 `tests/unit/module-graph.test.ts` pins it. Same for the article HTML <-> Markdown
-pipeline (`utils/article-sections.ts`, cheerio, unified): only Help Center
+pipeline (`utils/article-sections.ts`, parse5, unified): only Help Center
 article handlers need it, so they load it through `utils/article-format.ts` on
 first use.
 

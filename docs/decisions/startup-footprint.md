@@ -56,9 +56,9 @@ few MB higher than before.
 
 A bare Node process holds ~42 MB. Of the 4.0 MB chunk every start parsed and
 ran, about 2.6 MB was the HTML <-> Markdown pipeline (`src/utils/article-sections.ts`:
-cheerio, unified, remark, rehype, micromark, parse5) and what cheerio's full
-entry pulls in (`undici` 0.9 MB and `iconv-lite` 0.3 MB, for `fromURL` and
-encoding sniffing we never use). Only the Help Center article tools and
+unified, remark, rehype, micromark, parse5) and what cheerio's full entry, since
+removed, pulled in (`undici` 0.9 MB and `iconv-lite` 0.3 MB, for `fromURL` and
+encoding sniffing we never used). Only the Help Center article tools and
 resources convert HTML; the ticketing side never does.
 
 The pipeline now loads through `loadArticleFormat()` (`src/utils/article-format.ts`),
@@ -68,13 +68,15 @@ it off the static graph of `src/index.ts` and both transports, as it already did
 for `open` and `oidc-provider`. What every start still loads is the MCP SDK
 (~0.8 MB), zod (~0.25 MB) and our own code (~0.35 MB).
 
-### Tried and rejected: `cheerio/slim`
+### `parse5` directly, not `cheerio`
 
-`cheerio/slim` parses with htmlparser2 instead of parse5 and drops `undici` and
-`iconv-lite`. Its serializer writes non-ASCII characters as numeric references
-(`é` becomes `&#xe9;`), which breaks what #331 pins for an updated section:
-named entities written back as characters. The full `cheerio` stays; it is
-loaded on demand anyway.
+`article-sections.ts` splits, measures and renames with `parse5` itself. `cheerio`
+only wrapped it, and its 1.2.0 release held `domutils` 3 and `css-what` 6, whose
+advisories are fixed in majors it does not accept; forcing `domutils` 4 breaks it.
+`parse5` ships anyway, through `rehype-parse` and `rehype-raw`. Do not serialise the
+body with another library: an update rewrites the whole article, so any difference
+in output would alter sections nobody edited. `cheerio/slim` had failed on exactly
+that (`é` written as `&#xe9;`, against what #331 pins).
 
 ### Not done here
 

@@ -56,7 +56,7 @@ Every tool call in this server is one or more HTTPS round-trips to Zendesk
 messages — **~2 µs saved per call, about 0.001% of it** (measured on SDK v1, where the
 `all`-mode tool-input parse was async and not compiled at all). No
 zod schema parses Zendesk *responses*: those are plain TypeScript interfaces (`src/types.ts`), so there is no
-hidden hot path. The server's real CPU cost is the unified/cheerio HTML↔Markdown
+hidden hot path. The server's real CPU cost is the unified/parse5 HTML↔Markdown
 pipeline in `src/tools/help-center.ts`, which the compiler does not touch.
 
 This was adopted because it is one line, needs a zod bump that was due anyway

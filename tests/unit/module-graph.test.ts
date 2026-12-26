@@ -41,7 +41,7 @@ const STDIO_ONLY = [
 // first call that converts one, never by a start (#393).
 const ARTICLE_PIPELINE = [
   resolve('src/utils/article-sections.ts'),
-  'cheerio',
+  'parse5',
   'unified',
   'remark-parse',
   'remark-gfm',
