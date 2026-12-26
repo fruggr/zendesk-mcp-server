@@ -185,7 +185,9 @@ overrides:
   ip-address: ^10.2.0
   conventional-changelog-writer: ^9.2.0
   qs: ^6.15.3
-  parse5: ^8.1.1
+  cheerio>parse5: ^8.1.1
+  parse5-htmlparser2-tree-adapter@7>parse5: ^8.1.1
+  parse5-parser-stream@7>parse5: ^8.1.1
 
 importers:
 
@@ -3265,6 +3267,12 @@ packages:
   parse5-parser-stream@7.1.2:
     resolution: {integrity: sha512-JyeQc9iwFLn5TbvvqACIF/VXG6abODeB3Fwmv/TGdLk2LfbWkaySGY72at4+Ty7EkPZj854u4CrICqNk2qIbow==}
 
+  parse5@5.1.1:
+    resolution: {integrity: sha512-ugq4DFI0Ptb+WWjAdOK16+u/nHfiIrcE+sh8kZMaM0WllQKLI9rOUq6c2b7cwPkXdzfQESqvoqK6ug7U/Yyzug==}
+
+  parse5@6.0.1:
+    resolution: {integrity: sha512-Ofn/CTFzRGTTxwpNEs9PP93gXShHcTq255nzRYSKe8AkVpZY7e1fpmTfOyoIvjP5HG7Z2ZM7VS9PPhQGW2pOpw==}
+
   parse5@8.1.1:
     resolution: {integrity: sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==}
 
@@ -5543,7 +5551,7 @@ snapshots:
       chalk: 4.1.2
       highlight.js: 10.7.3
       mz: 2.7.0
-      parse5: 8.1.1
+      parse5: 5.1.1
       parse5-htmlparser2-tree-adapter: 6.0.1
       yargs: 16.2.2
 
@@ -7208,7 +7216,7 @@ snapshots:
 
   parse5-htmlparser2-tree-adapter@6.0.1:
     dependencies:
-      parse5: 8.1.1
+      parse5: 6.0.1
 
   parse5-htmlparser2-tree-adapter@7.1.0:
     dependencies:
@@ -7218,6 +7226,10 @@ snapshots:
   parse5-parser-stream@7.1.2:
     dependencies:
       parse5: 8.1.1
+
+  parse5@5.1.1: {}
+
+  parse5@6.0.1: {}
 
   parse5@8.1.1:
     dependencies:

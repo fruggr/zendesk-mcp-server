@@ -37,7 +37,9 @@ jobs:
 
       - run: rm pnpm-lock.yaml
 
-      - run: pnpm install --lockfile-only --ignore-scripts
+      # Under the job's own limit: a job that times out ends `cancelled`, which
+      # the alert below ignores.
+      - run: timeout 3m pnpm install --lockfile-only --ignore-scripts
 
   alert:
     name: Refresh alert
