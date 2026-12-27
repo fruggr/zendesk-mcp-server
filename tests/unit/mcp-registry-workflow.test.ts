@@ -12,7 +12,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 
-/** The `run: |` script of the step with that name. */
 const stepScript = (name: string): string => {
   const workflow = readFileSync(join(repoRoot, '.github/workflows/mcp-registry.yml'), 'utf8');
   const step = workflow.split(/^ {6}- /m).find((s) => s.startsWith(`name: ${name}\n`));
@@ -85,16 +84,21 @@ describe.skipIf(process.platform === 'win32')('mcp-registry.yml', () => {
     it('skips a version already listed', () => {
       const result = lookup('200');
       expect(result.status).toBe(0);
-      expect(result.output).toBe('listed=true\n');
-      expect(result.urls).toEqual([
-        'https://registry.modelcontextprotocol.io/v0/servers/io.github.fruggr%2Fzendesk-mcp-server/versions/9.8.7',
-      ]);
+      expect(result.output).toMatchInlineSnapshot(`
+        "listed=true
+        "
+      `);
+      expect(result.urls).toMatchInlineSnapshot(`
+        [
+          "https://registry.modelcontextprotocol.io/v0/servers/io.github.fruggr%2Fzendesk-mcp-server/versions/9.8.7",
+        ]
+      `);
     });
 
     it.each(['404', '503', 'down'])('goes on to publish when the registry answers %s', (reply) => {
       const result = lookup(reply);
       expect(result.status).toBe(0);
-      expect(result.output).toBe('');
+      expect(result.output).toMatchInlineSnapshot(`""`);
     });
   });
 
@@ -105,9 +109,14 @@ describe.skipIf(process.platform === 'win32')('mcp-registry.yml', () => {
       const result = run(script(), ['404', 'down', '404', '200']);
       expect(result.status).toBe(0);
       expect(result.stdout).toContain('npm serves 9.8.7');
-      expect(result.urls).toEqual(
-        new Array(4).fill('https://registry.npmjs.org/@fruggr/zendesk-mcp-server/9.8.7'),
-      );
+      expect(result.urls).toMatchInlineSnapshot(`
+        [
+          "https://registry.npmjs.org/@fruggr/zendesk-mcp-server/9.8.7",
+          "https://registry.npmjs.org/@fruggr/zendesk-mcp-server/9.8.7",
+          "https://registry.npmjs.org/@fruggr/zendesk-mcp-server/9.8.7",
+          "https://registry.npmjs.org/@fruggr/zendesk-mcp-server/9.8.7",
+        ]
+      `);
     });
 
     it('fails once the time limit has passed', () => {
