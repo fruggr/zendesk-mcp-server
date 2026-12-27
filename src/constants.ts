@@ -56,6 +56,10 @@ export const ARTICLE_RESOURCES_TTL_MS = 5 * 60 * 1000;
 // unaffected — everything within the TTL still shares the one walk.
 export const BRAND_LIST_TTL_MS = 5 * 60 * 1000;
 
+// TTL for each Help Center's default locale, which list_articles needs to sort by
+// title. It almost never changes; expiring it only spares a restart when it does.
+export const DEFAULT_LOCALE_TTL_MS = 60 * 60 * 1000;
+
 // Bounds the promoted-article scan on a large Help Center: the API has no
 // server-side promoted filter, so the list callback pages through /articles and
 // filters client-side. Promoted articles beyond the cap are omitted, and the
