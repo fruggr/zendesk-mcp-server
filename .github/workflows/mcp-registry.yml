@@ -44,12 +44,14 @@ jobs:
           persist-credentials: false
 
       # The registry never replaces a version, so running this twice must not fail.
+      # Only a shortcut: when the registry does not answer, carry on, since the
+      # publish below has its own retries.
       - name: Look for the version in the registry
         id: listed
         run: |
           name="$(jq -r '.name | @uri' server.json)"
           status="$(curl -sS --max-time 20 --retry 3 -o /dev/null -w '%{http_code}' \
-            "https://registry.modelcontextprotocol.io/v0/servers/$name/versions/$VERSION")"
+            "https://registry.modelcontextprotocol.io/v0/servers/$name/versions/$VERSION" || true)"
           echo "The registry answers HTTP $status for $VERSION."
           if [ "$status" = 200 ]; then
             echo "listed=true" >> "$GITHUB_OUTPUT"
