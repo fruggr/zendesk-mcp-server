@@ -1,0 +1,117 @@
+name: MCP registry
+
+# Lists one released version in the official MCP registry. release.yml calls it
+# after each release; run it by hand on `main` to list a version that was missed.
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version to list, without the leading v (e.g. 3.16.3)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  # Exchanged by `mcp-publisher login github-oidc`: no extra secret.
+  id-token: write
+
+jobs:
+  publish:
+    name: List in the MCP registry
+    runs-on: ubuntu-latest
+    # Same boundary as the release job: only `main` can publish.
+    environment: release
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check the version format
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a stable version such as 3.16.3."
+            exit 1
+          fi
+
+      # The tag, not the branch: its server.json carries the released version.
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/v${{ inputs.version }}
+          persist-credentials: false
+
+      # The registry never replaces a version, so running this twice must not fail.
+      # Only a shortcut: when the registry does not answer, carry on, since the
+      # publish below has its own retries.
+      - name: Look for the version in the registry
+        id: listed
+        run: |
+          name="$(jq -r '.name | @uri' server.json)"
+          status="$(curl -sS --max-time 20 --retry 3 -o /dev/null -w '%{http_code}' \
+            "https://registry.modelcontextprotocol.io/v0/servers/$name/versions/$VERSION" || true)"
+          echo "The registry answers HTTP $status for $VERSION."
+          if [ "$status" = 200 ]; then
+            echo "listed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # npm accepts a publish (HTTP 202) before it serves the version, and the
+      # registry refuses a version npm does not serve. That took 2 to 5 minutes
+      # from 3.16.1 to 3.16.3; the last one outlasted the retries we had.
+      - name: Wait for npm to serve the version
+        if: steps.listed.outputs.listed != 'true'
+        run: |
+          url="https://registry.npmjs.org/$(jq -r '.name' package.json)/$VERSION"
+          deadline=$((SECONDS + 20 * 60))
+          until curl -fsS --max-time 10 -o /dev/null "$url"; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::npm still does not serve $VERSION after 20 minutes. Re-run this job once $url answers."
+              exit 1
+            fi
+            sleep 15
+          done
+          echo "npm serves $VERSION (waited ${SECONDS}s)."
+
+      - name: Install mcp-publisher
+        if: steps.listed.outputs.listed != 'true'
+        env:
+          # Pinned (not `latest`) and checksum-verified before it runs in this
+          # OIDC-privileged job. Bump from the modelcontextprotocol/registry
+          # releases when a newer publisher is needed.
+          MCP_PUBLISHER_VERSION: '1.7.9'
+        run: |
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          asset="mcp-publisher_${os}_${arch}.tar.gz"
+          base="https://github.com/modelcontextprotocol/registry/releases/download/v${MCP_PUBLISHER_VERSION}"
+          curl -fsSL -o "$asset" "$base/$asset"
+          curl -fsSL -o checksums.txt "$base/registry_${MCP_PUBLISHER_VERSION}_checksums.txt"
+          grep " ${asset}$" checksums.txt | sha256sum -c -
+          tar xzf "$asset" mcp-publisher
+          rm -f "$asset" checksums.txt
+
+      # After the wait, so the short-lived registry token is fresh.
+      - name: Authenticate to the MCP registry (GitHub OIDC)
+        if: steps.listed.outputs.listed != 'true'
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish to the MCP registry
+        if: steps.listed.outputs.listed != 'true'
+        run: |
+          # npm may serve the version here before it does where the registry
+          # looks: a few retries, about 2.5 minutes in all.
+          attempts=6
+          for attempt in $(seq 1 "$attempts"); do
+            if ./mcp-publisher publish; then
+              echo "Published $VERSION to the MCP registry."
+              exit 0
+            fi
+            if [ "$attempt" -lt "$attempts" ]; then
+              echo "Publish attempt $attempt failed; retrying in $((attempt * 10))s..."
+              sleep "$((attempt * 10))"
+            fi
+          done
+          echo "::error::MCP registry publish failed after $attempts attempts."
+          exit 1

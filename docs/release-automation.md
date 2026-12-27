@@ -52,13 +52,13 @@ release notes. A fixed advisory in a dev tool releases nothing, and an audit tha
 
 ## MCP registry publishing
 
-After semantic-release runs, the same `release.yml` job mirrors the release into
-the [official MCP registry](https://registry.modelcontextprotocol.io) under the
+After semantic-release runs, `release.yml` calls `mcp-registry.yml`, which lists the
+release in the [official MCP registry](https://registry.modelcontextprotocol.io) under the
 name `io.github.fruggr/zendesk-mcp-server`, so registry-driven MCP clients pick up
 each new version automatically.
 
 - **Gating.** semantic-release tags the release commit only when it cuts a
-  release, so the publish steps (and the image job) run **only** when a stable
+  release, so the registry and image jobs run **only** when a stable
   `vX.Y.Z` tag points at `HEAD` after it; `chore:` / `docs:` pushes (no release)
   never touch the registry. Not a `package.json` diff: retrying a release whose
   tag was deleted after a partial failure starts with `package.json` already
@@ -83,7 +83,7 @@ each new version automatically.
   `@semantic-release/git` commits `server.json` alongside `CHANGELOG.md` and
   `package.json`. The release commit therefore carries a clean one-line version
   diff, and `package.json` / `server.json` versions can never diverge. The
-  MCP-registry publish step reads this committed, freshly-bumped file directly;
+  MCP-registry job reads that file from the release tag;
   there is no generate-from-scratch step in the release job. The same
   `prepareCmd` then runs `pnpm build` again: `dist/sbom.cdx.json` names the
   package version, and `@semantic-release/npm` publishes `dist/` without
@@ -95,8 +95,14 @@ each new version automatically.
   `id-token: write` GitHub OIDC token, the same permission npm Trusted
   Publishing already relies on. No new secret, and the `io.github.fruggr/*`
   namespace is authorized because the workflow runs in the `fruggr` org's repo.
-- **Resilience.** The publish is retried a few times to absorb npm propagation
-  lag (the registry validates by fetching the freshly published npm tarball).
+- **Resilience.** npm accepts a publish before it serves the version, and the
+  registry refuses a version npm does not serve. The job waits up to 20 minutes
+  for npm, then publishes with a few retries.
+- **Catching up.** Listing failed? Use "Re-run failed jobs" on the Release run.
+  For an older version, run the **MCP registry** workflow by hand on `main` with
+  the version number. A version already listed is left alone. Do not re-run the
+  release job for this: it starts from the pushed commit, which carries no tag, so
+  it would skip the listing.
 
 ## Release notes content
 
