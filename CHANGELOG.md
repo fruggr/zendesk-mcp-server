@@ -1,3 +1,17 @@
+## [3.16.3](https://github.com/fruggr/zendesk-mcp-server/compare/v3.16.2...v3.16.3) (2026-12-27)
+
+### Bug Fixes
+
+* **help-center:** list articles sorted by title without having to name a locale ([#510](https://github.com/fruggr/zendesk-mcp-server/issues/510)) ([43ca8f9](https://github.com/fruggr/zendesk-mcp-server/commit/43ca8f929a2d6a0a6298be1c42e0831aa38caaed)), closes [#508](https://github.com/fruggr/zendesk-mcp-server/issues/508), references [#508](https://github.com/fruggr/zendesk-mcp-server/issues/508)
+
+<details>
+<summary>🔧 Internal changes (chore, ci, build, refactor, tests, docs…)</summary>
+
+### Continuous Integration
+
+* warn again when a PR redoes work that already shipped ([#509](https://github.com/fruggr/zendesk-mcp-server/issues/509)) ([5a43b10](https://github.com/fruggr/zendesk-mcp-server/commit/5a43b100550c3c5be9a26bad63f606e08007e6f9))
+</details>
+
 ## [3.16.2](https://github.com/fruggr/zendesk-mcp-server/compare/v3.16.1...v3.16.2) (2026-12-26)
 
 ### Bug Fixes
